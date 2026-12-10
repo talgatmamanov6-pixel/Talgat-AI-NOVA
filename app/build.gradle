@@ -6,9 +6,29 @@ android {
   applicationId 'ai.talgat.studio'
   minSdk 24
   targetSdk 35
-  versionCode 21
-  versionName '2.1.0'
+  versionCode 22
+  versionName '2.1.1'
   testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+ }
+ signingConfigs {
+  release {
+   def releaseStore = System.getenv('TALGAT_RELEASE_STORE_FILE')
+   if (releaseStore) {
+    storeFile file(releaseStore)
+    storePassword System.getenv('TALGAT_RELEASE_STORE_PASSWORD')
+    keyAlias System.getenv('TALGAT_RELEASE_KEY_ALIAS')
+    keyPassword System.getenv('TALGAT_RELEASE_KEY_PASSWORD')
+   }
+  }
+ }
+ buildTypes {
+  release {
+   applicationIdSuffix '.test'
+   versionNameSuffix '-test'
+   signingConfig signingConfigs.release
+   debuggable false
+   minifyEnabled false
+  }
  }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  lint { abortOnError true }

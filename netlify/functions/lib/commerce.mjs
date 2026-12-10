@@ -19,7 +19,7 @@ export function commerceService(pool){
  pool
  }
 }
-export async function identity(){const u=await getUser();if(!u?.id||!u.email)throw new AccessError('Войдите в аккаунт: /account.html',401);if(!u.confirmedAt)throw new AccessError('Подтвердите email по ссылке из письма.',403);return {...u,owner:u.email.toLowerCase()===String(env('TALGAT_OWNER_EMAIL')||'').toLowerCase()}}
+export async function identity(){let u=null;try{u=await getUser()}catch{u=null}if(!u?.id||!u.email)throw new AccessError('Войдите в аккаунт: /account.html',401);if(!u.confirmedAt)throw new AccessError('Подтвердите email по ссылке из письма.',403);return {...u,owner:u.email.toLowerCase()===String(env('TALGAT_OWNER_EMAIL')||'').toLowerCase()}}
 export const service=()=>commerceService(getDatabase().pool);
 export const fail=e=>json({error:e instanceof AccessError?e.message:'Сервис доступа временно недоступен. Повторите позже.'},e instanceof AccessError?e.status:503);
 export function metered(handler,{metric,measure=async()=>1,stream=false,guest=false},dependencies={}){return async request=>{

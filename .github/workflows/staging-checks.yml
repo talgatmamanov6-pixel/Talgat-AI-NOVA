@@ -1,8 +1,11 @@
 name: Talgat AI staging checks
 on:
   push:
-    branches: [talgat-ai-2-staging]
+    branches: [talgat-ai-2-staging, talgat-ai-direct-staging]
   workflow_dispatch:
+concurrency:
+  group: staging-checks-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -18,15 +21,54 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check netlify/functions/api.mjs
+          node --check netlify/functions/knowledge.mjs
           node --check netlify/functions/transcribe.mjs
           node --check netlify/functions/speech.mjs
           node --check web/app.js
           node --check web/neural-voice.js
-      - name: Test API and voice behavior
+          node --check src/account.mjs
+      - name: Test API, voice, commerce and knowledge behavior
         run: npm test
-      - name: Verify PWA files
+      - name: Verify PWA files and manifest
         run: |
           test -s web/index.html
           test -s web/manifest.webmanifest
           test -s web/icon.svg
+          test -s web/sw.js
+          grep -q "serviceWorker.register" web/index.html
           node -e "JSON.parse(require('fs').readFileSync('web/manifest.webmanifest','utf8'))"
+
+  live-staging-smoke:
+    if: github.ref == 'refs/heads/talgat-ai-2-staging' || github.ref == 'refs/heads/talgat-ai-direct-staging'
+    needs: verify
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ github.ref == 'refs/heads/talgat-ai-direct-staging' && 'https://deploy-preview-22--talgat-ai.netlify.app' || 'https://talgat-ai-2-staging--talgat-ai.netlify.app' }}
+    timeout-minutes: 8
+    steps:
+      - name: Wait for Netlify staging deploy and verify public guest endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="$BASE_URL"
+          ready=false
+          for attempt in $(seq 1 24); do
+            code="$(curl -sS -o /tmp/status.json -w '%{http_code}' "$BASE/api/status" || true)"
+            if [ "$code" = "200" ] && node -e "const x=require('/tmp/status.json');process.exit(x.ok&&x.ai_configured?0:1)"; then ready=true; break; fi
+            sleep 10
+          done
+          if [ "$ready" != "true" ]; then echo "Staging API did not become ready with AI configured"; cat /tmp/status.json || true; exit 1; fi
+          curl -fsS "$BASE/api/knowledge" -o /tmp/knowledge.json
+          node -e "const x=require('/tmp/knowledge.json');if(!x.ok||x.documents<39||!x.subjects['Генетика'])process.exit(1);console.log('Knowledge corpus:',x.documents,'documents; subjects:',Object.keys(x.subjects).join(', '))"
+          curl -fsS "$BASE/api/speech" -o /tmp/speech.json
+          node -e "const x=require('/tmp/speech.json');if(typeof x.configured!=='boolean'||!x.providers)process.exit(1);console.log('Voice provider status:',JSON.stringify(Object.fromEntries(Object.entries(x.providers).map(([k,v])=>[k,v.configured]))))"
+          curl -fsS -H "Origin: $BASE" -H "Content-Type: application/json" -d '{"message":"Объясни ДНК, гены и наследование в двух предложениях.","language":"ru","reasoningQuality":"quick","history":[]}' "$BASE/api/chat" -o /tmp/chat.json
+          node -e "const x=require('/tmp/chat.json');if(typeof x.answer!=='string'||!x.answer.trim()||!Array.isArray(x.sources)||!x.sources.some(s=>s.subject==='Генетика'))process.exit(1);console.log('Anonymous chat passed; model:',x.model,'knowledge sources:',x.sources.length)"
+          curl -fsS -H "Origin: $BASE" -H "Content-Type: application/json" -d '{"message":"Создай автономную HTML мини-игру с кнопкой старта, счётом и управлением с клавиатуры. Верни полный HTML-файл.","language":"ru","mode":"code","reasoningQuality":"quick","history":[]}' "$BASE/api/chat" -o /tmp/code.json
+          node -e "const x=require('/tmp/code.json');if(typeof x.answer!=='string'||!(/<!doctype html|<html/i).test(x.answer))process.exit(1);console.log('Anonymous code-generation smoke test passed')"
+          curl -fsS "$BASE/sw.js" -o /tmp/sw.js
+          grep -q 'talgat-ai-shell-v2' /tmp/sw.js
+          curl -fsS "$BASE/privacy.html" -o /tmp/privacy.html
+          grep -q 'Политика конфиденциальности' /tmp/privacy.html
+
+

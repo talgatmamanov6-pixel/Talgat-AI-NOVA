@@ -92,7 +92,7 @@ public class PhoneSmokeTest {
    awaitPicker(); screenshot("native-upload-picker");
    InstrumentationRegistry.getInstrumentation().getUiAutomation().performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
    Thread.sleep(1000);
-   awaitJs(scenario,"location.origin==='https://talgat-ai.netlify.app'");
+   awaitJs(scenario,"location.origin==='https://talgat-ai-2-staging--talgat-ai.netlify.app'");
   }
  }
 }
