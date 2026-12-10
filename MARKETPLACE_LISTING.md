@@ -96,6 +96,6 @@ An internet connection is required for AI features. Some voice and image feature
 
 ## Signing and build status
 
-The CI workflow builds a **non-debuggable, test-signed APK** using a one-time key generated for that run. It is suitable for sideloaded testing, but the ephemeral signing key is not retained and the APK cannot be updated in place by a later build signed with a different key. It is **not** the production Play Store upload key and does not replace a release AAB.
+The CI workflow builds a **non-debuggable, test-signed APK** with package id `ai.talgat.studio.test` and version label `2.1.1-test`, using a one-time key generated for that run. It can be installed alongside the eventual store app and is suitable for sideloaded testing. The ephemeral signing key is not retained, so a later test build may need the previous test build removed before reinstalling. It is **not** the production package id or Play Store upload key and does not replace a release AAB.
 
 A permanent publisher-controlled signing key is required for repeatable releases and store publication. Do not put that key or its password in the repository.
