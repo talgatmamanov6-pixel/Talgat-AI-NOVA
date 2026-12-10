@@ -9,9 +9,9 @@ test("knowledge status reports the real curated corpus and subject counts",async
  const data=await response.json();
  assert.equal(response.status,200);
  assert.equal(data.ok,true);
- assert.ok(data.documents>=15);
+ assert.ok(data.documents>=39);
  assert.ok(data.subjects["Физика"]>=1);
- assert.ok(data.subjects["Генетика"]>=1);
+ assert.ok(data.subjects["Генетика"]>=1&&data.subjects["Кибербезопасность"]>=1);
  assert.ok(data.items.every(item=>typeof item.source==="string"));
 });
 
