@@ -39,16 +39,18 @@ jobs:
           node -e "JSON.parse(require('fs').readFileSync('web/manifest.webmanifest','utf8'))"
 
   live-staging-smoke:
-    if: github.ref == 'refs/heads/talgat-ai-2-staging'
+    if: github.ref == 'refs/heads/talgat-ai-2-staging' || github.ref == 'refs/heads/talgat-ai-direct-staging'
     needs: verify
     runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ github.ref == 'refs/heads/talgat-ai-direct-staging' && 'https://deploy-preview-22--talgat-ai.netlify.app' || 'https://talgat-ai-2-staging--talgat-ai.netlify.app' }}
     timeout-minutes: 8
     steps:
       - name: Wait for Netlify staging deploy and verify public guest endpoints
         shell: bash
         run: |
           set -euo pipefail
-          BASE="https://talgat-ai-2-staging--talgat-ai.netlify.app"
+          BASE="$BASE_URL"
           ready=false
           for attempt in $(seq 1 24); do
             code="$(curl -sS -o /tmp/status.json -w '%{http_code}' "$BASE/api/status" || true)"
