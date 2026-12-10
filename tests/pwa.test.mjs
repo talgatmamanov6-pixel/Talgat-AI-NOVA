@@ -29,6 +29,6 @@ test("privacy policy exists and warns about external AI processing",async()=>{
 test("landing page presents Talgat AI as a general assistant",async()=>{
  const html=await readFile(new URL("../web/start.html",import.meta.url),"utf8");
  assert.match(html,/универсальный AI-помощник/);
- assert.match(html,/создавайте сайты, игры, приложения/i);
+ assert.match(html,/сайты, приложения, игры и IT-инструменты/i);
  assert.doesNotMatch(html,/Talgat AI для риелторов/);
 });
