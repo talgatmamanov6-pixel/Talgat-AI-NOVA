@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
   Button refresh = new Button(this); refresh.setText("↻"); refresh.setContentDescription("Обновить приложение"); refresh.setTextSize(24);
   refresh.setOnClickListener(v -> web.loadUrl(NativePolicy.SITE)); toolbar.addView(refresh,new LinearLayout.LayoutParams(dp(52),dp(52)));
   Button menu = new Button(this); menu.setText("⋮"); menu.setTextSize(24); menu.setContentDescription("Меню приложения");
-  menu.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Talgat AI 2.1.1")
+  menu.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Talgat AI 2.1.1 TEST")
    .setItems(new String[]{"Открыть в браузере","О приложении"},(d,which) -> {
     if(which==0) openExternal(Uri.parse(NativePolicy.SITE));
     else new AlertDialog.Builder(this).setTitle("Talgat AI")
