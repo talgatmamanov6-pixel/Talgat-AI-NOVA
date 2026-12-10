@@ -31,4 +31,4 @@ export default async request=>{
   context,sources,documents:knowledge.length
  });
 };
-export const config={path:"/api/knowledge"};
+export const config={path:"/api/knowledge",rateLimit:{action:"rate_limit",aggregateBy:"ip",windowSize:60,windowLimit:30}};
