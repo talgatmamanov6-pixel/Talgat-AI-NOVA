@@ -22,6 +22,6 @@ test("service worker caches shell but deliberately bypasses API requests",async(
 test("privacy policy exists and warns about external AI processing",async()=>{
  const html=await readFile(new URL("../web/privacy.html",import.meta.url),"utf8");
  assert.match(html,/Groq/);
- assert.match(html,/внешним AI-поставщиком/);
+ assert.match(html,/внешнему AI-поставщику/);
  assert.match(html,/УКАЖИТЕ ДЕЙСТВУЮЩИЙ EMAIL/);
 });
