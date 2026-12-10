@@ -58,8 +58,8 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs android-dist/Talgat-AI-2.1.1.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android-dist/Talgat-AI-2.1.1.apk > android-dist/apk-info.txt
           if grep -q "application-debuggable" android-dist/apk-info.txt; then echo "Release APK must not be debuggable"; exit 1; fi
-          grep -q "package: name='ai.talgat.studio'" android-dist/apk-info.txt
-          grep -q "versionName='2.1.1'" android-dist/apk-info.txt
+          grep -q "package: name='ai.talgat.studio.test'" android-dist/apk-info.txt
+          grep -q "versionName='2.1.1-test'" android-dist/apk-info.txt
           cd android-dist && sha256sum Talgat-AI-2.1.1.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
