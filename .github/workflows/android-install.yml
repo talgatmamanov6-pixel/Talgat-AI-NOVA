@@ -1,7 +1,7 @@
 name: Android installable app
 on:
   push:
-    branches: [talgat-ai-android-install, talgat-ai-direct-staging]
+    branches: [talgat-ai-android-install, talgat-ai-direct-staging, talgat-ai-2-staging]
   workflow_dispatch:
 permissions:
   contents: read
