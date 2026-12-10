@@ -16,3 +16,21 @@ test('commerce mode fails closed for anonymous costly requests',async()=>{proces
 test('daily service budget fails closed without spending customer credits',async()=>{const u=user('budget');await svc.account(u);await pool.query("INSERT INTO talgat_daily(day,metric,units) VALUES((now() AT TIME ZONE 'UTC')::date,'recording',200) ON CONFLICT(day,metric) DO UPDATE SET units=200");await assert.rejects(svc.reserve(u,'recording',1),{status:429});assert.equal((await svc.account(u)).recording_used,0)});
 test('wallets remain isolated by verified user id',async()=>{const a=user('isolated-a'),b=user('isolated-b');await svc.account(a);await svc.account(b);const id=await svc.reserve(a,'text',3);await svc.finish(id,true);assert.equal((await svc.account(a)).text_used,3);assert.equal((await svc.account(b)).text_used,0)});
 test('streaming image success consumes a credit; stream error and provider failure refund once',async()=>{const u={...user('stream-owner'),owner:true};await svc.account(u);const dependencies={enabled:()=>true,identity:async()=>u,service:()=>svc};const request=()=>new Request('https://test.example/api/images',{method:'POST',headers:{origin:'https://test.example','content-type':'application/json'},body:'{}'});const image=metered(async()=>new Response('{"type":"status"}\n{"type":"image","base64":"abc"}\n'),{metric:'image',stream:true},dependencies);await (await image(request())).text();assert.equal((await svc.account(u)).image_used,1);const error=metered(async()=>new Response('{"type":"error","error":"Provider failed"}\n'),{metric:'image',stream:true},dependencies);await (await error(request())).text();assert.equal((await svc.account(u)).image_used,1);const failed=metered(async()=>Response.json({error:'failed'},{status:502}),{metric:'image'},dependencies);assert.equal((await failed(request())).status,502);assert.equal((await svc.account(u)).image_used,1);const crashed=metered(async()=>{throw Error('provider broke')},{metric:'image'},dependencies);assert.equal((await crashed(request())).status,503);assert.equal((await svc.account(u)).image_used,1)});
+
+test('guest requests bypass optional identity while non-guest routes remain protected',async()=>{
+ process.env.TALGAT_COMMERCIAL_MODE='on';
+ const request=()=>new Request('https://test.example/api/chat',{method:'POST',headers:{origin:'https://test.example'},body:'{}'});
+ for(const status of [401,403]){
+  let called=false;
+  const handler=metered(async()=>{called=true;return Response.json({ok:true})},{metric:'text',guest:true},{enabled:()=>true,identity:async()=>{const e=new Error('no session');e.status=status;throw e}});
+  const response=await handler(request());
+  assert.equal(response.status,200);
+  assert.equal(called,true);
+ }
+ let blocked=false;
+ const protectedHandler=metered(async()=>{blocked=true;return Response.json({ok:true})},{metric:'text',guest:false},{enabled:()=>true,identity:async()=>{const e=new Error('no session');e.status=401;throw e}});
+ const response=await protectedHandler(request());
+ assert.equal(response.status,401);
+ assert.equal(blocked,false);
+ delete process.env.TALGAT_COMMERCIAL_MODE;
+});
