@@ -18,15 +18,19 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check netlify/functions/api.mjs
+          node --check netlify/functions/knowledge.mjs
           node --check netlify/functions/transcribe.mjs
           node --check netlify/functions/speech.mjs
           node --check web/app.js
           node --check web/neural-voice.js
-      - name: Test API and voice behavior
+          node --check src/account.mjs
+      - name: Test API, voice, commerce and knowledge behavior
         run: npm test
-      - name: Verify PWA files
+      - name: Verify PWA files and manifest
         run: |
           test -s web/index.html
           test -s web/manifest.webmanifest
           test -s web/icon.svg
+          test -s web/sw.js
+          grep -q "serviceWorker.register" web/index.html
           node -e "JSON.parse(require('fs').readFileSync('web/manifest.webmanifest','utf8'))"
