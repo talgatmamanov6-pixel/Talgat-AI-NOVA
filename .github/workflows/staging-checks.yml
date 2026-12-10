@@ -57,7 +57,7 @@ jobs:
           done
           if [ "$ready" != "true" ]; then echo "Staging API did not become ready with AI configured"; cat /tmp/status.json || true; exit 1; fi
           curl -fsS "$BASE/api/knowledge" -o /tmp/knowledge.json
-          node -e "const x=require('/tmp/knowledge.json');if(!x.ok||x.documents<19||!x.subjects['Генетика'])process.exit(1);console.log('Knowledge corpus:',x.documents,'documents; subjects:',Object.keys(x.subjects).join(', '))"
+          node -e "const x=require('/tmp/knowledge.json');if(!x.ok||x.documents<39||!x.subjects['Генетика'])process.exit(1);console.log('Knowledge corpus:',x.documents,'documents; subjects:',Object.keys(x.subjects).join(', '))"
           curl -fsS "$BASE/api/speech" -o /tmp/speech.json
           node -e "const x=require('/tmp/speech.json');if(typeof x.configured!=='boolean'||!x.providers)process.exit(1);console.log('Voice provider status:',JSON.stringify(Object.fromEntries(Object.entries(x.providers).map(([k,v])=>[k,v.configured]))))"
           curl -fsS -H "Origin: $BASE" -H "Content-Type: application/json" -d '{"message":"Объясни ДНК, гены и наследование в двух предложениях.","language":"ru","reasoningQuality":"quick","history":[]}' "$BASE/api/chat" -o /tmp/chat.json
