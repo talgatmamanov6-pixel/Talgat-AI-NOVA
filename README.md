@@ -35,7 +35,7 @@ Changes on the work branch do not alter production. Merge to the staging branch 
 
 ## Knowledge corpus
 
-See [KNOWLEDGE_AUDIT.md](KNOWLEDGE_AUDIT.md). Current corpus: 19 records total, of which 16 are curated subject summaries and 3 are project-internal documents. It is a starter corpus, not all of Wikipedia or a complete academic library.
+See [KNOWLEDGE_AUDIT.md](KNOWLEDGE_AUDIT.md). Current corpus: 39 records total, of which 36 are curated subject summaries and 3 are project-internal documents. It is a starter corpus, not all of Wikipedia or a complete academic library.
 
 ## Build and tests
 
