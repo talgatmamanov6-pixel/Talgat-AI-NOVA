@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
   Button refresh = new Button(this); refresh.setText("↻"); refresh.setContentDescription("Обновить приложение"); refresh.setTextSize(24);
   refresh.setOnClickListener(v -> web.loadUrl(NativePolicy.SITE)); toolbar.addView(refresh,new LinearLayout.LayoutParams(dp(52),dp(52)));
   Button menu = new Button(this); menu.setText("⋮"); menu.setTextSize(24); menu.setContentDescription("Меню приложения");
-  menu.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Talgat AI 2.1")
+  menu.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Talgat AI 2.1.1")
    .setItems(new String[]{"Открыть в браузере","О приложении"},(d,which) -> {
     if(which==0) openExternal(Uri.parse(NativePolicy.SITE));
     else new AlertDialog.Builder(this).setTitle("Talgat AI")
@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
   if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
    notice("Для сохранения результатов обновите Android System WebView или откройте Talgat AI в браузере."); return;
   }
-  WebViewCompat.addWebMessageListener(web,"TalgatFiles",Collections.singleton("https://talgat-ai.netlify.app"),
+  WebViewCompat.addWebMessageListener(web,"TalgatFiles",NativePolicy.TRUSTED_ORIGINS,
    (view,message,origin,isMainFrame,reply) -> {
     if(!isMainFrame || !NativePolicy.trusted(origin.toString()) || !NativePolicy.trusted(view.getUrl())) return;
     String raw=message.getData(); if(raw==null || raw.length()>17*1024*1024) { notice("Слишком большой файл."); return; }
