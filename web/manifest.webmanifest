@@ -1,12 +1,17 @@
 {
-  "name": "Talgat AI 2.0",
+  "name": "Talgat AI 2.1.1",
   "short_name": "Talgat AI",
-  "description": "Интеллектуальный помощник Talgat AI",
+  "description": "Универсальный AI-помощник: знания, голос, файлы, код и создание проектов.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#090f1d",
   "theme_color": "#0b1224",
+  "categories": [
+    "productivity",
+    "education",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "/icon.svg",
