@@ -1,7 +1,7 @@
 name: Talgat AI staging checks
 on:
   push:
-    branches: [talgat-ai-2-staging]
+    branches: [talgat-ai-2-staging, talgat-ai-direct-staging]
   workflow_dispatch:
 jobs:
   verify:
