@@ -2,7 +2,7 @@ import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {NetlifyDB} from '@netlify/database-dev';
 import {Pool} from 'pg';
-import {commerceService,validPaymentURL,checkOrigin,metered} from '../netlify/functions/lib/commerce.mjs';
+import {commerceService,validPaymentURL,checkOrigin,metered,AccessError} from '../netlify/functions/lib/commerce.mjs';
 let db,pool,svc;
 before(async()=>{db=new NetlifyDB({logger:()=>{}});const connectionString=await db.start();await db.applyMigrations('netlify/database/migrations');pool=new Pool({connectionString});svc=commerceService(pool)});
 after(async()=>{await pool?.end();await db?.stop()});
@@ -22,13 +22,13 @@ test('guest requests bypass optional identity while non-guest routes remain prot
  const request=()=>new Request('https://test.example/api/chat',{method:'POST',headers:{origin:'https://test.example'},body:'{}'});
  for(const status of [401,403]){
   let called=false;
-  const handler=metered(async()=>{called=true;return Response.json({ok:true})},{metric:'text',guest:true},{enabled:()=>true,identity:async()=>{const e=new Error('no session');e.status=status;throw e}});
+  const handler=metered(async()=>{called=true;return Response.json({ok:true})},{metric:'text',guest:true},{enabled:()=>true,identity:async()=>{throw new AccessError('no session',status)}});
   const response=await handler(request());
   assert.equal(response.status,200);
   assert.equal(called,true);
  }
  let blocked=false;
- const protectedHandler=metered(async()=>{blocked=true;return Response.json({ok:true})},{metric:'text',guest:false},{enabled:()=>true,identity:async()=>{const e=new Error('no session');e.status=401;throw e}});
+ const protectedHandler=metered(async()=>{blocked=true;return Response.json({ok:true})},{metric:'text',guest:false},{enabled:()=>true,identity:async()=>{throw new AccessError('no session',401)}});
  const response=await protectedHandler(request());
  assert.equal(response.status,401);
  assert.equal(blocked,false);
