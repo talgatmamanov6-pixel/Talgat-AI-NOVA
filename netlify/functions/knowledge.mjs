@@ -1,7 +1,7 @@
 // Curated, source-labelled retrieval corpus. Summaries are original and do not reproduce source chapters.
 import knowledge from "../../app/src/main/assets/knowledge.json" with { type: "json" };
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
-const words=s=>(String(s||"").toLocaleLowerCase("ru").match(/[\\p{L}\\p{N}]{3,}/gu)||[]);
+const words=s=>(String(s||"").toLocaleLowerCase("ru").match(/[\p{L}\p{N}]{3,}/gu)||[]);
 function retrieve(question,subject=""){
  const q=[...new Set(words(question))];
  const filter=String(subject||"").trim().toLocaleLowerCase("ru");
