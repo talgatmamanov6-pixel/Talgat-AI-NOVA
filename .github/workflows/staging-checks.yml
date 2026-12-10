@@ -62,8 +62,11 @@ jobs:
           node -e "const x=require('/tmp/speech.json');if(typeof x.configured!=='boolean'||!x.providers)process.exit(1);console.log('Voice provider status:',JSON.stringify(Object.fromEntries(Object.entries(x.providers).map(([k,v])=>[k,v.configured]))))"
           curl -fsS -H "Origin: $BASE" -H "Content-Type: application/json" -d '{"message":"Объясни ДНК, гены и наследование в двух предложениях.","language":"ru","reasoningQuality":"quick","history":[]}' "$BASE/api/chat" -o /tmp/chat.json
           node -e "const x=require('/tmp/chat.json');if(typeof x.answer!=='string'||!x.answer.trim()||!Array.isArray(x.sources)||!x.sources.some(s=>s.subject==='Генетика'))process.exit(1);console.log('Anonymous chat passed; model:',x.model,'knowledge sources:',x.sources.length)"
+          curl -fsS -H "Origin: $BASE" -H "Content-Type: application/json" -d '{"message":"Создай автономную HTML мини-игру с кнопкой старта, счётом и управлением с клавиатуры. Верни полный HTML-файл.","language":"ru","mode":"code","reasoningQuality":"quick","history":[]}' "$BASE/api/chat" -o /tmp/code.json
+          node -e "const x=require('/tmp/code.json');if(typeof x.answer!=='string'||!(/<!doctype html|<html/i).test(x.answer))process.exit(1);console.log('Anonymous code-generation smoke test passed')"
           curl -fsS "$BASE/sw.js" -o /tmp/sw.js
           grep -q 'talgat-ai-shell-v2' /tmp/sw.js
           curl -fsS "$BASE/privacy.html" -o /tmp/privacy.html
           grep -q 'Политика конфиденциальности' /tmp/privacy.html
+
 
