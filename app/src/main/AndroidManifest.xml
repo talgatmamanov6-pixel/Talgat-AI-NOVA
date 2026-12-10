@@ -3,7 +3,7 @@
  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
  <uses-feature android:name="android.hardware.microphone" android:required="false"/>
- <application android:label="Talgat AI 2.1" android:icon="@drawable/nova_icon"
+ <application android:label="Talgat AI 2.1.1" android:icon="@drawable/nova_icon"
   android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false"
   android:enableOnBackInvokedCallback="false" android:allowBackup="false" android:supportsRtl="true">
   <activity android:name="kz.talgat.nova.MainActivity" android:exported="true"
