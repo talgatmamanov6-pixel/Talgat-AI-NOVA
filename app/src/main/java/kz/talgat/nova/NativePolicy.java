@@ -1,15 +1,24 @@
 package kz.talgat.nova;
 
 import java.net.URI;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 final class NativePolicy {
- static final String SITE = "https://talgat-ai.netlify.app/";
+ static final String SITE = "https://talgat-ai-2-staging--talgat-ai.netlify.app/";
  static final int MAX_BYTES = 12 * 1024 * 1024;
+ static final Set<String> TRUSTED_ORIGINS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+  "https://talgat-ai-2-staging--talgat-ai.netlify.app",
+  "https://talgat-ai.netlify.app"
+ )));
  static boolean trusted(String value) {
   try {
    URI uri = new URI(value);
+   String origin = uri.getScheme() + "://" + uri.getHost();
    return "https".equalsIgnoreCase(uri.getScheme())
-    && "talgat-ai.netlify.app".equalsIgnoreCase(uri.getHost())
+    && TRUSTED_ORIGINS.contains(origin.toLowerCase(java.util.Locale.ROOT))
     && uri.getUserInfo() == null && (uri.getPort() == -1 || uri.getPort() == 443);
   } catch (Exception ignored) { return false; }
  }
