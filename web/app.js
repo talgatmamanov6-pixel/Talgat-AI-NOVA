@@ -169,7 +169,7 @@ async function captureVoice(dictation){
     const res=await fetch('/api/transcribe',{method:'POST',body:form,signal:transcriptionController.signal});const data=await readJson(res);
     if(token!==recordingToken)return;if(!res.ok){const error=new Error(data.error||'Не удалось распознать речь');error.status=res.status;throw error}
     $("question").value=data.text;document.body.dataset.state="idle";
-    if(dictation){if(reachedLimit)stopVoiceSession();$("status").textContent=reachedLimit?"Записаны 2 минуты речи. Проверьте текст и нажмите «Отправить» — ответ ещё не начат.":"Речь распознана. Можно отправить или отредактировать.";$("question").focus()}else{await send()}
+    if(dictation||reachedLimit){if(reachedLimit)stopVoiceSession();$("status").textContent=reachedLimit?"Записаны 2 минуты речи. Проверьте текст и нажмите «Отправить» — ответ ещё не начат.":"Речь распознана. Можно отправить или отредактировать.";$("question").focus()}else{await send()}
    }catch(e){if(token===recordingToken){if(e.status===422&&voiceSession){document.body.dataset.state='idle';$("status").textContent=e.message+" Слушаю ещё раз…";setTimeout(startListening,1000)}else{stopVoiceSession();$("status").textContent=e.name==='AbortError'?'Распознавание остановлено.':e.message}}}finally{clearTimeout(deadline);if(voiceController===transcriptionController)voiceController=null}
   };
   recorder.start(250);$("speech-finish").hidden=!dictation;document.body.dataset.state="listening";$("status").textContent="Слушаю вас…";
@@ -180,7 +180,7 @@ async function captureVoice(dictation){
    // Track quiet background only; do not learn the speaker's voice as noise.
    const threshold=Math.max(.006,Math.min(.02,noiseFloor*2.5));
    if(rms>threshold){spoken=true;lastSpeech=now}else{noiseFloor=noiseFloor*.96+Math.min(rms,.008)*.04}
-   const pause=dictation?Math.max(1500,Number(prefs.listenPause||4)*1000):Math.min(1800,Math.max(1100, (now-started)*0.06));
+   const configured=Number(prefs.listenPause??4);const pause=dictation&&configured===0?0:Math.max(2500,(configured||4)*1000);
    reachedLimit=now-started>=120000;
    if((spoken&&pause>0&&now-lastSpeech>pause&&now-started>900)||reachedLimit||(!spoken&&now-started>30000)){if(recorder.state==='recording')recorder.stop()}
   },80);
