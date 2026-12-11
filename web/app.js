@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 window.TalgatAccount=window.TalgatAccount||{id:null,owner:false};
-let busy=false,voice=false,controller=null,recognition=null,voiceSession=false;
+let busy=false,voice=false,controller=null,recognition=null,voiceSession=false,sessionDeviceFallback=false;
 let workMode="chat",attachments=[],recordingToken=0,voiceController=null;
 const speechError=code=>({"not-allowed":"Разрешите микрофон и звук в настройках браузера.","audio-capture":"Микрофон не найден.","network":"Проверьте интернет для распознавания речи.","service-not-allowed":"Голосовой сервис недоступен в этом браузере.","language-not-supported":"Русская речь не поддерживается голосовой системой устройства.","synthesis-unavailable":"На устройстве недоступен голос для озвучки."}[code]||"Голосовая функция недоступна. Попробуйте другой браузер.");
 let storageKey="talgat-ai-2-history-guest",dialogStore=null,conversationEpoch=0,persistenceError=false;
@@ -119,10 +119,10 @@ function say(source){
   stopOutput();
   const token=outputToken;
   const text=source.replace(/```[\s\S]*?```/g," Фрагмент кода на экране. ").replace(/\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$(?!\s)[^$\n]+?\$/g," Формула на экране. ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").replace(/[`*_#~]/g," ").slice(0,4000);
-  if(cloudVoice()){
+  if(cloudVoice()&&!sessionDeviceFallback){
     if(!voiceReady()){speechFailed(Error("Нейронный голос ещё не подключён. Проверьте настройки голоса."));return}
     outputActive=true;
-    if(!neuralVoice)neuralVoice=new TalgatNeural.NeuralVoice({lowLatency:true,fetch:(...args)=>protectedFetch(...args),Audio:window.Audio,createURL:blob=>URL.createObjectURL(blob),revokeURL:url=>URL.revokeObjectURL(url),onState:state=>{document.body.dataset.state=state==='preparing'?'thinking':'speaking';voiceFeedback(state,state==='preparing'?'Ответ получен. Ожидаю аудио от выбранного сервиса.':'Воспроизвожу ответ');$("status").textContent=state==='preparing'?"Готовлю голосовой ответ…":"Отвечаю · нейронный голос"},onEnd:()=>{outputActive=false;document.body.dataset.state='idle';voiceFeedback('idle','Ответ озвучен');if(voiceSession)startListening();else check()},onError:e=>speechFailed(e)});
+    if(!neuralVoice)neuralVoice=new TalgatNeural.NeuralVoice({lowLatency:true,fetch:(...args)=>protectedFetch(...args),Audio:window.Audio,createURL:blob=>URL.createObjectURL(blob),revokeURL:url=>URL.revokeObjectURL(url),onState:state=>{document.body.dataset.state=state==='preparing'?'thinking':'speaking';voiceFeedback(state,state==='preparing'?'Ответ получен. Ожидаю аудио от выбранного сервиса.':'Воспроизвожу ответ');$("status").textContent=state==='preparing'?"Готовлю голосовой ответ…":"Отвечаю · нейронный голос"},onEnd:()=>{outputActive=false;document.body.dataset.state='idle';voiceFeedback('idle','Ответ озвучен');if(voiceSession)startListening();else check()},onError:e=>{if(e.code==='voice_balance_required'&&voiceSession&&'speechSynthesis' in window){sessionDeviceFallback=true;outputActive=false;voiceFeedback('preparing','Баланс HeyGen исчерпан. Переключаюсь на голос телефона.');$('status').textContent='Баланс HeyGen исчерпан · использую голос телефона';say(source)}else speechFailed(e)}});
     neuralVoice.speak(text,prefs.language||'ru',Number($("voice-rate").value)||1,prefs.engine==='neural'?'openai':prefs.engine);return;
   }
   if(!('speechSynthesis' in window)){speechFailed(Error("Голос устройства недоступен."));return}
@@ -187,7 +187,7 @@ $("newchat").onclick=()=>switchDialog();
 // Audio is recorded locally and transcribed by the protected server endpoint.
 const talk=document.createElement("button");talk.className="navitem";talk.textContent="◉  Голосовой режим";talk.id="voice-dialog";talk.setAttribute("aria-pressed","false");$("settings-open").before(talk);
 function stopVoiceSession(){
- voiceSession=false;stopOutput();stopCapture();if(sharedAudioContext){const context=sharedAudioContext;sharedAudioContext=null;context.close().catch(()=>{})}
+ voiceSession=false;sessionDeviceFallback=false;stopOutput();stopCapture();if(sharedAudioContext){const context=sharedAudioContext;sharedAudioContext=null;context.close().catch(()=>{})}
  talk.textContent="◉  Голосовой режим";talk.setAttribute("aria-pressed","false");
  $("stage-voice").lastElementChild.textContent="Начать разговор";document.body.dataset.state="idle";$("status").textContent="Разговор завершён";voiceFeedback("idle","Разговор остановлен. Можно начать снова.");document.documentElement.style.setProperty("--audiolevel","0");
 }
@@ -244,8 +244,8 @@ async function captureVoice(dictation){
 talk.onclick=()=>{
  if(voiceSession){stopVoiceSession();stopOutput();check();return}
  if(!voiceAccountReady())return;clearVoiceError();if(cloudVoice()&&!voiceReady())voiceFailure("Выбранная озвучка пока недоступна. Микрофон и текстовые ответы продолжат работать.");
- stopCapture();stopOutput();voiceSession=true;voice=true;$("voice").textContent="◉ Озвучка: вкл.";$("voice").setAttribute('aria-pressed','true');talk.textContent="■  Завершить разговор";talk.setAttribute('aria-pressed','true');
- $("stage-voice").lastElementChild.textContent="Завершить разговор";closeNavigation();startListening();
+ stopCapture();stopOutput();voiceSession=true;voice=true;$("voice").textContent="◉ Озвучка: вкл.";$("voice").setAttribute('aria-pressed','true');talk.textContent="■  Остановить диалог";talk.setAttribute('aria-pressed','true');
+ $("stage-voice").lastElementChild.textContent="Остановить диалог";closeNavigation();startListening();
 };
 $("stage-voice").onclick=()=>talk.onclick();
 $("voice-retry").onclick=()=>{stopVoiceSession();talk.onclick()};
