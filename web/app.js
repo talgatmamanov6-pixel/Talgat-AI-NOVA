@@ -376,9 +376,10 @@ window.TalgatSwitchAccount=id=>{
  paintConversation();renderDialogList();
  prefs={theme:"dark",font:16,rate:.95,motion:"on",memory:"",language:"ru",engine:"device",listenPause:2,reasoningQuality:"quick"};
 
+ try{Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||"{}"))}catch{}if(id&&heygenConfigured&&prefs.heygenVoiceVersion!==1){prefs.engine="heygen";prefs.rate=1;prefs.heygenVoiceVersion=1}applyPrefs();
+};
 // Initialize the public guest workspace immediately; account module may replace it with a signed-in profile later.
 window.TalgatSwitchAccount(null);
 document.documentElement.classList.remove('account-loading');
- try{Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||"{}"))}catch{}if(id&&heygenConfigured&&prefs.heygenVoiceVersion!==1){prefs.engine="heygen";prefs.rate=1;prefs.heygenVoiceVersion=1}applyPrefs();
-};
+
 
