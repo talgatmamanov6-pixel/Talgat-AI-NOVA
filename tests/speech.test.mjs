@@ -22,7 +22,7 @@ test('HeyGen uses the approved clone and never exposes server credentials or acc
 });
 test('HeyGen errors never trigger a retry, a paid model or another provider',async()=>{
  const values={HEYGEN_API_KEY:'private-key',TALGAT_TTS_API_KEY:'other-provider'};globalThis.Netlify={env:{get:name=>values[name]}};const original=globalThis.fetch;
- try{for(const code of [401,403,429,502]){let calls=0;globalThis.fetch=async()=>{calls++;return Response.json({error:'sensitive upstream details'},{status:code})};const res=await speech(request('POST',{provider:'heygen',text:'Тест'}));assert.equal(res.status,code===429?429:502);assert.equal(calls,1);assert.equal((await res.text()).includes('sensitive upstream'),false)}
+ try{for(const code of [401,402,403,429,502]){let calls=0;globalThis.fetch=async()=>{calls++;return Response.json({error:'sensitive upstream details'},{status:code})};const res=await speech(request('POST',{provider:'heygen',text:'Тест'}));assert.equal(res.status,code===402?402:code===429?429:502);if(code===402){const data=await res.json();assert.equal(data.code,'voice_balance_required');assert.match(data.error,/баланс HeyGen/)}else assert.equal((await res.text()).includes('sensitive upstream'),false);assert.equal(calls,1)}
   globalThis.fetch=()=>{throw new Error('Must not call upstream')};values.HEYGEN_VOICE_MODEL='unknown';assert.equal((await speech(request('POST',{provider:'heygen',text:'Тест'}))).status,503);delete values.HEYGEN_VOICE_MODEL;assert.equal((await speech(request('POST',{provider:'heygen',text:'Тест',language:'kk'}))).status,400)
  }finally{globalThis.fetch=original}
 });
