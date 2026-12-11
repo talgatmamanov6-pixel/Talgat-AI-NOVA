@@ -172,7 +172,7 @@ async function captureVoice(dictation){
     if(dictation||reachedLimit){if(reachedLimit)stopVoiceSession();$("status").textContent=reachedLimit?"Записаны 2 минуты речи. Проверьте текст и нажмите «Отправить» — ответ ещё не начат.":"Речь распознана. Можно отправить или отредактировать.";$("question").focus()}else{await send()}
    }catch(e){if(token===recordingToken){if(e.status===422&&voiceSession){document.body.dataset.state='idle';$("status").textContent=e.message+" Слушаю ещё раз…";setTimeout(startListening,1000)}else{stopVoiceSession();$("status").textContent=e.name==='AbortError'?'Распознавание остановлено.':e.message}}}finally{clearTimeout(deadline);if(voiceController===transcriptionController)voiceController=null}
   };
-  recorder.start(250);$("speech-finish").hidden=!dictation;document.body.dataset.state="listening";$("status").textContent="Слушаю вас…";
+  recorder.start(250);$("speech-finish").hidden=!dictation&&Number(prefs.listenPause??4)!==0;document.body.dataset.state="listening";$("status").textContent="Слушаю вас…";
   watchdog=setInterval(()=>{
    if(token!==recordingToken||cancelled){if(recorder.state==='recording')recorder.stop();return}
    analyser.getFloatTimeDomainData(samples);const rms=Math.sqrt(samples.reduce((n,x)=>n+x*x,0)/samples.length),now=performance.now();
@@ -180,7 +180,7 @@ async function captureVoice(dictation){
    // Track quiet background only; do not learn the speaker's voice as noise.
    const threshold=Math.max(.006,Math.min(.02,noiseFloor*2.5));
    if(rms>threshold){spoken=true;lastSpeech=now}else{noiseFloor=noiseFloor*.96+Math.min(rms,.008)*.04}
-   const configured=Number(prefs.listenPause??4);const pause=dictation&&configured===0?0:Math.max(2500,(configured||4)*1000);
+   const configured=Number(prefs.listenPause??4);const pause=configured===0?0:Math.max(2500,(configured||4)*1000);
    reachedLimit=now-started>=120000;
    if((spoken&&pause>0&&now-lastSpeech>pause&&now-started>900)||reachedLimit||(!spoken&&now-started>30000)){if(recorder.state==='recording')recorder.stop()}
   },80);
