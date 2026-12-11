@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 function setup({denied=false,instantSpeech=false,delayedStop=false,voiceStatus={},chatPromise=null,transcribeResponse=null}={}){
  const elements=new Map(),recorders=[],utterances=[],calls=[],pendingStops=[],audioEvents=[],audioContexts=[];let interval,now=1000,loud=.1,stopped=0;
- function el(){return {value:'',textContent:'',dataset:{},style:{setProperty(){}},classList:{add(){},remove(){},toggle(){}},append(){},before(){},replaceChildren(){},remove(){},focus(){},scrollIntoView(){},setAttribute(k,v){this[k]=v},addEventListener(k,f){this[k]=f},querySelectorAll(){return []},getBoundingClientRect(){return {width:0,height:0}}}}
+ function el(){return {value:'',textContent:'',children:[],dataset:{},style:{setProperty(){}},classList:{add(){},remove(){},toggle(){}},append(...items){this.children.push(...items)},before(){},replaceChildren(...items){this.children=[...items]},remove(){this.removed=true},focus(){},scrollIntoView(){},setAttribute(k,v){this[k]=v},addEventListener(k,f){this[k]=f},querySelectorAll(){return []},getBoundingClientRect(){return {width:0,height:0}}}}
  const get=id=>{if(!elements.has(id))elements.set(id,el());return elements.get(id)};get('stage-voice').lastElementChild=el();
  class Recorder{static isTypeSupported(){return true}constructor(){recorders.push(this);this.mimeType='audio/webm';this.state='inactive'}start(){this.state='recording'}stop(){this.state='inactive';this.ondataavailable({data:new Blob(['recorded voice '.repeat(30)])});if(delayedStop)pendingStops.push(()=>this.onstop());else this.onstop()}}
  class AudioContext{constructor(){audioContexts.push(this)}async resume(){audioEvents.push("resume");this.state="running"}async close(){this.state="closed"}createMediaStreamSource(){return {connect(){}}}createAnalyser(){return {fftSize:1024,getFloatTimeDomainData(a){a.fill(loud)}}}}
@@ -108,8 +108,8 @@ test('manual completion UI and handlers are removed, and zero cannot disable aut
  const html=fs.readFileSync('web/index.html','utf8'),source=fs.readFileSync('web/app.js','utf8');assert.equal(html.includes('speech-finish'),false);assert.equal(html.includes('Я закончил'),false);assert.equal(source.includes('speech-finish'),false);
  const a=setup();await settle();vm.runInContext('prefs.listenPause=0;applyPrefs()',a.context);assert.equal(a.get('listen-pause').value,'2');assert.equal(vm.runInContext('prefs.listenPause',a.context),2);
 });
-test('signed-out voice start explains the missing login before requesting microphone access',async()=>{
- const a=setup();await settle();a.context.TalgatAccount={id:null};vm.runInContext('talk.onclick()',a.context);await settle();assert.equal(a.recorders.length,0);assert.equal(a.audioEvents.length,0);assert.equal(a.get('voice-feedback').dataset.phase,'auth');assert.equal(a.get('voice-login').hidden,false);assert.match(a.get('voice-error').textContent,/войдите/i);
+test('guest voice starts without registration and requests microphone access',async()=>{
+ const a=setup();await settle();a.context.TalgatAccount={id:null};vm.runInContext('talk.onclick()',a.context);await settle();assert.equal(a.recorders.length,1);assert.ok(a.audioEvents.includes('microphone'));assert.equal(a.get('voice-feedback').dataset.phase,'listening');assert.equal(a.get('voice-login').hidden,true);
 });
 test('audio context is resumed from the click before asynchronous microphone permission',async()=>{
  const a=setup();await settle();vm.runInContext('talk.onclick()',a.context);await settle();assert.deepEqual(a.audioEvents.slice(0,2),['resume','microphone']);assert.equal(a.get('voice-feedback').dataset.phase,'listening');vm.runInContext('stopVoiceSession()',a.context);
@@ -124,8 +124,12 @@ test('speech provider failure keeps the answer in chat and resumes listening wit
 test('an unavailable selected voice does not block microphone and text answers',async()=>{
  const a=setup();await settle();vm.runInContext('prefs.engine="heygen";talk.onclick()',a.context);await settle();assert.equal(a.recorders.length,1);a.endSpeech();await settle();await settle();assert.ok(a.calls.some(c=>c.url==='/api/chat'));assert.equal(a.utterances.length,0);assert.equal(vm.runInContext('voiceSession',a.context),true);vm.runInContext('stopVoiceSession()',a.context);
 });
-test('transcription authentication errors stay visible with an account link',async()=>{
- const a=setup({transcribeResponse:Response.json({error:'Войдите в аккаунт'},{status:401})});await settle();vm.runInContext('talk.onclick()',a.context);await settle();a.endSpeech();await settle();await settle();assert.equal(a.get('voice-feedback').dataset.phase,'auth');assert.equal(a.get('voice-login').hidden,false);assert.match(a.get('voice-error').textContent,/Войдите/);assert.equal(a.calls.some(c=>c.url==='/api/chat'),false);
+test('guest transcription errors stay visible without forcing registration',async()=>{
+ const a=setup({transcribeResponse:Response.json({error:'Сервис временно недоступен'},{status:503})});await settle();a.context.TalgatAccount={id:null};vm.runInContext('talk.onclick()',a.context);await settle();a.endSpeech();await settle();await settle();assert.equal(a.get('voice-feedback').dataset.phase,'error');assert.equal(a.get('voice-login').hidden,true);assert.match(a.get('voice-error').textContent,/Сервис временно недоступен/);assert.equal(a.calls.some(c=>c.url==='/api/chat'),false);
+});
+test('voice replies stay spoken and are retained only in conversation history',async()=>{
+ const a=setup({instantSpeech:true});await settle();a.context.TalgatAccount={id:null};vm.runInContext('voiceSession=true;voice=true',a.context);a.get('question').value='Привет';await vm.runInContext('send()',a.context);await settle();
+ assert.equal(vm.runInContext('history.at(-1).content',a.context),'Ответ **готов**. $$x=2$$');assert.equal(a.get('chat').children.some(node=>node.className==='bubble assistant'),false);vm.runInContext('stopVoiceSession()',a.context);
 });
 test('one audio context is reused across turns and closed when the conversation stops',async()=>{
  const a=setup({instantSpeech:true});await settle();vm.runInContext('talk.onclick()',a.context);await settle();a.endSpeech();await settle();await settle();assert.equal(a.recorders.length,2);assert.equal(a.audioContexts.length,1);assert.equal(a.audioContexts[0].state,'running');vm.runInContext('stopVoiceSession()',a.context);assert.equal(a.audioContexts[0].state,'closed');
@@ -144,3 +148,4 @@ test('guest chat is available without login and persists a separate local histor
  const a=setup();await settle();a.context.TalgatAccount={id:null,owner:false};vm.runInContext('TalgatSwitchAccount(null)',a.context);a.get('question').value='Вопрос без регистрации';await vm.runInContext('send()',a.context);await settle();
  const request=a.calls.find(c=>c.url==='/api/chat');assert.ok(request);assert.equal(JSON.parse(request.opts.body).message,'Вопрос без регистрации');assert.equal(vm.runInContext('history.length',a.context),2);assert.ok(vm.runInContext('storageKey',a.context).endsWith('guest'));
 });
+

@@ -1,5 +1,7 @@
 name: Build Talgat AI Android APK
 on:
+  push:
+    branches: [nova-3-voice-guest-20261211]
   workflow_dispatch:
 jobs:
   apk:

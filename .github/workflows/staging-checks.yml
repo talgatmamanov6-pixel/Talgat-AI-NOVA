@@ -1,7 +1,7 @@
 name: Talgat AI staging checks
 on:
   push:
-    branches: [talgat-ai-2-staging]
+    branches: [talgat-ai-2-staging, nova-3-voice-guest-20261211]
   workflow_dispatch:
 jobs:
   verify:
