@@ -103,7 +103,7 @@ async function send(prepared){
   add("user",visibleQuestion);$("question").value="";
   busy=true;document.body.dataset.state="thinking";$("send").disabled=true;
   controller=new AbortController();
-  const pending=add("assistant","Думаю…");let completed=false;
+  const spokenOnly=voiceSession;const pending=spokenOnly?document.createElement("div"):add("assistant","Думаю…");let completed=false;
   $("status").textContent=prefs.reasoningQuality==="quick"?"Готовлю ответ…":"Обдумываю задачу и проверяю вывод…";
   const timeout=setTimeout(()=>controller?.abort(),prefs.reasoningQuality!=="quick"&&!voiceSession?55000:35000);
   try{
@@ -112,7 +112,7 @@ async function send(prepared){
     if(!r.ok)throw new Error(d.error||"HTTP "+r.status);
     if(typeof d.answer!=="string"||!d.answer.trim())throw new Error("Модель вернула пустой ответ");
     const answer=d.answer+(d.truncated?"\n\n> Ответ остановлен из-за лимита длины и может быть незавершён. Напишите «Продолжи», чтобы получить оставшуюся часть.":"");
-    completed=true;pending.remove();add("assistant",answer);
+    completed=true;pending.remove();if(!spokenOnly)add("assistant",answer);
     history.push({role:"user",content:visibleQuestion},{role:"assistant",content:answer});save();say(answer);
   }catch(e){
     pending.remove();
@@ -169,10 +169,10 @@ async function captureVoice(dictation){
     const res=await fetch('/api/transcribe',{method:'POST',body:form,signal:transcriptionController.signal});const data=await readJson(res);
     if(token!==recordingToken)return;if(!res.ok){const error=new Error(data.error||'Не удалось распознать речь');error.status=res.status;throw error}
     $("question").value=data.text;document.body.dataset.state="idle";
-    if(dictation||reachedLimit){if(reachedLimit)stopVoiceSession();$("status").textContent=reachedLimit?"Записаны 2 минуты речи. Проверьте текст и нажмите «Отправить» — ответ ещё не начат.":"Речь распознана. Можно отправить или отредактировать.";$("question").focus()}else{await send()}
+    if(dictation){if(reachedLimit)stopVoiceSession();$("status").textContent=reachedLimit?"Записаны 2 минуты речи. Проверьте текст и нажмите «Отправить» — ответ ещё не начат.":"Речь распознана. Можно отправить или отредактировать.";$("question").focus()}else{await send()}
    }catch(e){if(token===recordingToken){if(e.status===422&&voiceSession){document.body.dataset.state='idle';$("status").textContent=e.message+" Слушаю ещё раз…";setTimeout(startListening,1000)}else{stopVoiceSession();$("status").textContent=e.name==='AbortError'?'Распознавание остановлено.':e.message}}}finally{clearTimeout(deadline);if(voiceController===transcriptionController)voiceController=null}
   };
-  recorder.start(250);$("speech-finish").hidden=false;document.body.dataset.state="listening";$("status").textContent="Слушаю. Не торопитесь; закончить можно кнопкой «Я закончил».";
+  recorder.start(250);$("speech-finish").hidden=!dictation;document.body.dataset.state="listening";$("status").textContent="Слушаю вас…";
   watchdog=setInterval(()=>{
    if(token!==recordingToken||cancelled){if(recorder.state==='recording')recorder.stop();return}
    analyser.getFloatTimeDomainData(samples);const rms=Math.sqrt(samples.reduce((n,x)=>n+x*x,0)/samples.length),now=performance.now();
@@ -180,9 +180,9 @@ async function captureVoice(dictation){
    // Track quiet background only; do not learn the speaker's voice as noise.
    const threshold=Math.max(.006,Math.min(.02,noiseFloor*2.5));
    if(rms>threshold){spoken=true;lastSpeech=now}else{noiseFloor=noiseFloor*.96+Math.min(rms,.008)*.04}
-   const pause=Number(prefs.listenPause??4)*1000;
+   const pause=dictation?Math.max(1500,Number(prefs.listenPause||4)*1000):Math.min(1800,Math.max(1100, (now-started)*0.06));
    reachedLimit=now-started>=120000;
-   if((spoken&&pause>0&&now-lastSpeech>pause&&now-started>2000)||reachedLimit||(!spoken&&now-started>30000)){if(recorder.state==='recording')recorder.stop()}
+   if((spoken&&pause>0&&now-lastSpeech>pause&&now-started>900)||reachedLimit||(!spoken&&now-started>30000)){if(recorder.state==='recording')recorder.stop()}
   },80);
  }catch(e){cleanup();if(token===recordingToken){recognition=null;stopVoiceSession();$("status").textContent=e.name==='NotAllowedError'?'Разрешите доступ к микрофону в настройках браузера.':e.name==='NotFoundError'?'Микрофон не найден.':'Не удалось включить запись микрофона.'}}
 }
