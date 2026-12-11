@@ -34,7 +34,7 @@ async function speech(req){
    });
    if(!upstream.ok){
     const limited=upstream.status===429;
-    return json({error:limited?'Лимит выбранного голоса исчерпан или сервис занят. Попробуйте позже.':upstream.status===401?'Серверный ключ HeyGen отклонён.':upstream.status===403?'Ключ HeyGen не имеет доступа к выбранному голосу.':upstream.status===402?'Для выбранного голоса требуется баланс HeyGen.':'Выбранный голос временно недоступен.',code:limited?'voice_rate_limited':'voice_provider_error',provider},limited?429:502);
+    return json({error:limited?'Лимит выбранного голоса исчерпан или сервис занят. Попробуйте позже.':upstream.status===401?'Серверный ключ HeyGen отклонён.':upstream.status===403?'Ключ HeyGen не имеет доступа к выбранному голосу.':upstream.status===402?'Для выбранного голоса требуется баланс HeyGen.':'Выбранный голос временно недоступен.',code:upstream.status===402?'voice_balance_required':limited?'voice_rate_limited':'voice_provider_error',provider},upstream.status===402?402:limited?429:502);
    }
    const type=upstream.headers.get('content-type')||'';
    if(!type.startsWith('audio/mpeg'))return json({error:'Сервис выбранного голоса вернул неверный формат звука.'},502);
