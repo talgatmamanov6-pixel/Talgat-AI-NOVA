@@ -149,3 +149,11 @@ test('guest chat is available without login and persists a separate local histor
  const request=a.calls.find(c=>c.url==='/api/chat');assert.ok(request);assert.equal(JSON.parse(request.opts.body).message,'Вопрос без регистрации');assert.equal(vm.runInContext('history.length',a.context),2);assert.ok(vm.runInContext('storageKey',a.context).endsWith('guest'));
 });
 
+
+test('reactive orb has a symmetric face and animates expression with voice state',()=>{
+ const page=fs.readFileSync('web/index.html','utf8'),app=fs.readFileSync('web/app.js','utf8');
+ assert.match(page,/id="nova-avatar"/);assert.match(page,/class="avatar-mouth"/);
+ assert.match(page,/body\[data-state="speaking"\] \.avatar-mouth/);
+ assert.match(page,/@media\(prefers-reduced-motion:reduce\)/);
+ assert.match(app,/setProperty\('--face-scale'/);
+});
