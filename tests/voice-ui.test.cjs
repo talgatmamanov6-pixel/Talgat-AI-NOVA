@@ -154,9 +154,11 @@ test('guest chat is available without login and persists a separate local histor
 });
 
 
-test('voice sphere uses a realistic portrait with reduced-motion support',()=>{
+test('voice sphere blinks with separate eyelids aligned to the portrait',()=>{
  const page=fs.readFileSync('web/index.html','utf8'),app=fs.readFileSync('web/app.js','utf8');
- assert.match(page,/id="nova-avatar"/);assert.ok(page.includes("avatar-human.webp"));assert.match(page,/class="avatar-blink"/);
- assert.match(page,/portrait-speaking/);assert.ok(page.includes("prefers-reduced-motion:reduce"));
+ assert.match(page,/id="nova-avatar"/);assert.ok(page.includes("avatar-human.webp"));assert.match(page,/class="avatar-portrait"/);
+ assert.match(page,/avatar-lid avatar-lid-left/);assert.match(page,/avatar-lid avatar-lid-right/);
+ assert.match(page,/portrait-blink 5\.6s ease-in-out/);assert.match(page,/portrait-speaking/);assert.ok(page.includes("prefers-reduced-motion:reduce"));
+ assert.doesNotMatch(page,/avatar-blink/);
  assert.ok(app.includes("setProperty('--face-scale'"));
 });
