@@ -32,9 +32,9 @@ function voiceFailure(message,{account=false,audio=false}={}){
  voiceFeedback(account?'auth':'error',message);$("voice-retry").hidden=account;$("voice-audio-retry").hidden=!audio||!lastSpokenSource;
 }
 function voiceAccountReady(){
- if(window.TalgatAccount?.id)return true;
- const detail=window.TalgatAccount?.error||(!window.TalgatAccount?'Проверяю вход. Повторите запуск через секунду.':'Для распознавания и ответа войдите в свой аккаунт.');
- voiceFailure(detail,{account:Boolean(window.TalgatAccount)});return false;
+ // Chat, speech and transcription endpoints explicitly support metered guests.
+ // A login must never be required just to start a voice conversation.
+ return true;
 }
 function speechFailed(error){
  outputActive=false;document.body.dataset.state='idle';voiceFailure('Ответ есть в чате, но озвучка не сработала: '+error.message,{audio:true});
@@ -149,10 +149,10 @@ async function send(prepared){
   stopCapture();stopOutput();
   const requestEpoch=conversationEpoch,requestAccount=window.TalgatAccount.id;
   const previous=history.slice(-12);
-  add("user",visibleQuestion);$("question").value="";
+  if(!voiceSession)add("user",visibleQuestion);$("question").value="";
   busy=true;document.body.dataset.state="thinking";$("send").disabled=true;
   const requestController=new AbortController();controller=requestController;
-  const pending=add("assistant","Думаю…");let completed=false;if(voiceSession)voiceFeedback("thinking","Речь распознана. Запрос отправлен модели.");
+  const pending=voiceSession?null:add("assistant","Думаю…");let completed=false;if(voiceSession)voiceFeedback("thinking","Речь распознана. Запрос отправлен модели.");
   $("status").textContent=voiceSession||prefs.reasoningQuality==="quick"?"Готовлю ответ…":"Обдумываю задачу и проверяю вывод…";
   const timeout=setTimeout(()=>requestController.abort(),prefs.reasoningQuality!=="quick"&&!voiceSession?55000:35000);
   try{
@@ -162,13 +162,13 @@ async function send(prepared){
     if(!r.ok){const error=new Error(d.error||"HTTP "+r.status);error.status=r.status;throw error}
     if(typeof d.answer!=="string"||!d.answer.trim())throw new Error("Модель вернула пустой ответ");
     const answer=d.answer+(d.truncated?"\n\n> Ответ остановлен из-за лимита длины и может быть незавершён. Напишите «Продолжи», чтобы получить оставшуюся часть.":"");
-    completed=true;pending.remove();add("assistant",answer);
+    completed=true;pending?.remove();if(!voiceSession)add("assistant",answer);
     history.push({role:"user",content:visibleQuestion},{role:"assistant",content:answer});save();say(answer);
   }catch(e){
     if(requestEpoch!==conversationEpoch||requestAccount!==window.TalgatAccount?.id)return;
-    pending.remove();
+    pending?.remove();
     const detail=e.name==="AbortError"?"Превышено время ожидания или запрос остановлен.":e instanceof TypeError?"Не удалось подключиться к API. Проверьте интернет и публикацию /api/chat.":e.message;
-    add("assistant","Ошибка: "+detail);if(voiceSession){stopVoiceSession();voiceFailure(detail,{account:[401,402,403].includes(e.status)})}
+    if(!voiceSession)add("assistant","Ошибка: "+detail);if(voiceSession){stopVoiceSession();voiceFailure(detail,{account:Boolean(window.TalgatAccount?.id)&&[401,403].includes(e.status)})}
     $("question").value=visibleQuestion;
   }finally{clearTimeout(timeout);if(requestEpoch===conversationEpoch&&requestAccount===window.TalgatAccount?.id){busy=false;if(completed&&!outputActive&&!voiceError)$("status").textContent=persistenceError?"Ответ готов, но диалог не сохранён: не хватает места на устройстве.":"Ответ готов · Talgat AI";if(!outputActive)document.body.dataset.state="idle";controller=null;$("send").disabled=false;if(voiceSession&&!outputActive)startListening()}}
 }
@@ -225,7 +225,7 @@ async function captureVoice(dictation){
     if(token!==recordingToken)return;if(!res.ok){const error=new Error(data.error||'Не удалось распознать речь');error.status=res.status;throw error}
     $("question").value=data.text;document.body.dataset.state="idle";
     if(dictation||reachedLimit){if(reachedLimit)stopVoiceSession();$("status").textContent=reachedLimit?"Записаны 2 минуты речи. Проверьте текст и нажмите «Отправить» — ответ ещё не начат.":"Речь распознана. Можно отправить или отредактировать.";$("question").focus()}else{answered=true;await send()}
-   }catch(e){if(token===recordingToken){if(e.status===422&&voiceSession){document.body.dataset.state='idle';$("status").textContent=e.message+" Слушаю ещё раз…";setTimeout(startListening,1000)}else{stopVoiceSession();voiceFailure(e.name==='AbortError'?'Распознавание остановлено.':e.message,{account:[401,402,403].includes(e.status)})}}}finally{clearTimeout(deadline);if(voiceController===transcriptionController)voiceController=null;if(answered&&voiceSession&&!busy&&!outputActive)startListening()}
+   }catch(e){if(token===recordingToken){if(e.status===422&&voiceSession){document.body.dataset.state='idle';$("status").textContent=e.message+" Слушаю ещё раз…";setTimeout(startListening,1000)}else{stopVoiceSession();voiceFailure(e.name==='AbortError'?'Распознавание остановлено.':e.message,{account:Boolean(window.TalgatAccount?.id)&&[401,403].includes(e.status)})}}}finally{clearTimeout(deadline);if(voiceController===transcriptionController)voiceController=null;if(answered&&voiceSession&&!busy&&!outputActive)startListening()}
   };
   recorder.start(250);document.body.dataset.state="listening";$("status").textContent="Слушаю. После паузы отвечу автоматически.";voiceFeedback("listening","Микрофон включён. Говорите — индикатор покажет звук.");
   watchdog=setInterval(()=>{
@@ -250,7 +250,7 @@ talk.onclick=()=>{
 $("stage-voice").onclick=()=>talk.onclick();
 $("voice-retry").onclick=()=>{stopVoiceSession();talk.onclick()};
 $("voice-audio-retry").onclick=()=>{if(!voiceAccountReady()||!lastSpokenSource)return;clearVoiceError();voice=true;say(lastSpokenSource)};
-window.addEventListener('talgat-account-changed',()=>{if(!voiceSession&&!recognition)voiceFeedback(window.TalgatAccount?.id?'idle':'auth',window.TalgatAccount?.error||(window.TalgatAccount?.id?'Нажмите «Начать разговор».':'Войдите в аккаунт для распознавания и ответа.'));});
+window.addEventListener('talgat-account-changed',()=>{if(!voiceSession&&!recognition)voiceFeedback('idle',window.TalgatAccount?.error||'Голосовой разговор доступен без регистрации. Нажмите «Начать разговор».');});
 const mic=document.createElement('button');mic.id='mic';mic.textContent="🎙 Диктовка";mic.title="Запись и распознавание через Whisper";mic.onclick=()=>{if(recognition){recognition.stop();return}if(voiceSession)stopVoiceSession();captureVoice(true)};actions.append(mic);
 function previewPage(source){
  const dialog=document.createElement('dialog');dialog.className='settings';
@@ -381,3 +381,4 @@ window.TalgatSwitchAccount(null);
 document.documentElement.classList.remove('account-loading');
  try{Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||"{}"))}catch{}if(id&&heygenConfigured&&prefs.heygenVoiceVersion!==1){prefs.engine="heygen";prefs.rate=1;prefs.heygenVoiceVersion=1}applyPrefs();
 };
+
