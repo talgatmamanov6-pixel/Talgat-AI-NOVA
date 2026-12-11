@@ -23,7 +23,7 @@ function voiceFeedback(phase,detail='',level=0){
  const panel=$("voice-feedback"),title=$("voice-phase"),note=$("voice-detail"),meter=$("voice-meter");
  if(!panel||!title)return;
  panel.dataset.phase=phase;const label=({idle:'Готов к разговору',permission:'Включаю микрофон',listening:'Слушаю вас',pause:'Пауза — скоро отвечу',transcribing:'Распознаю речь',thinking:'Готовлю ответ',preparing:'Готовлю голос',speaking:'Отвечаю',error:'Нужна ваша помощь',auth:'Войдите для разговора'})[phase]||phase;if(title.textContent!==label)title.textContent=label;
- if(note)note.textContent=detail;if(meter){meter.style.setProperty('--voice-level',String(Math.max(0,Math.min(1,level))));meter.setAttribute('aria-valuenow',String(Math.round(level*100)))}document.documentElement.style.setProperty('--face-scale',(1+Math.max(0,Math.min(1,level))*.045).toFixed(3));
+ if(note)note.textContent=sessionDeviceFallback&&voiceSession&&phase==="listening"?"Баланс HeyGen исчерпан. Слушаю и отвечаю голосом телефона.":detail;if(meter){meter.style.setProperty('--voice-level',String(Math.max(0,Math.min(1,level))));meter.setAttribute('aria-valuenow',String(Math.round(level*100)))}document.documentElement.style.setProperty('--face-scale',(1+Math.max(0,Math.min(1,level))*.045).toFixed(3));
  const login=$("voice-login");if(login)login.hidden=phase!=='auth';
 }
 function clearVoiceError(){voiceError='';const node=$("voice-error");if(node){node.textContent='';node.hidden=true}$("voice-retry").hidden=true;$("voice-audio-retry").hidden=true}
@@ -132,7 +132,7 @@ function say(source){
   const deep=prefs.engine==="deep";
   if(deep){u.pitch=0.75;u.rate*=0.92}
   u.onstart=()=>{if(token!==outputToken)return;voiceFeedback("speaking","Воспроизвожу ответ");document.body.dataset.state="speaking";$("status").textContent=deep?"Отвечаю · низкий голос устройства":"Отвечаю · голос устройства"};
-  u.onend=()=>{if(token!==outputToken)return;clearTimeout(deviceSpeechTimer);outputActive=false;voiceFeedback("idle","Ответ озвучен");document.body.dataset.state="idle";if(voiceSession)startListening();else check()};
+  u.onend=()=>{if(token!==outputToken)return;clearTimeout(deviceSpeechTimer);outputActive=false;voiceFeedback(sessionDeviceFallback&&voiceSession?"listening":"idle",sessionDeviceFallback&&voiceSession?"Баланс HeyGen исчерпан. Продолжаю разговор голосом телефона.":"Ответ озвучен");document.body.dataset.state=sessionDeviceFallback&&voiceSession?"listening":"idle";if(sessionDeviceFallback&&voiceSession)$("status").textContent="Слушаю · голос телефона";if(voiceSession)startListening();else check()};
   u.onerror=e=>{if(token!==outputToken)return;clearTimeout(deviceSpeechTimer);if(!["interrupted","canceled"].includes(e.error))speechFailed(Error(speechError(e.error)));else outputActive=false};
   const voices=speechSynthesis.getVoices();
   u.voice=voices.find(v=>v.lang.toLowerCase().startsWith(prefs.language||"ru"))||null;
