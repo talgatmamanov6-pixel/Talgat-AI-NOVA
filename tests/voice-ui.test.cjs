@@ -123,7 +123,7 @@ test('speech provider failure keeps the answer in chat and resumes listening wit
 });
 test('HeyGen balance exhaustion falls back to device speech without printing the reply',async()=>{
  const a=setup({instantSpeech:true,voiceStatus:{providers:{heygen:{configured:true}}}});await settle();a.context.TalgatNeural={NeuralVoice:class{constructor(deps){this.deps=deps}stop(){}speak(){this.deps.onError(Object.assign(Error('Для выбранного голоса требуется баланс HeyGen.'),{status:402,code:'voice_balance_required',provider:'heygen'}))}}};
- vm.runInContext('talk.onclick()',a.context);await settle();a.endSpeech();await settle();await settle();assert.equal(a.utterances.length,1);assert.match(a.utterances[0].text,/Ответ/);assert.equal(a.get('chat').children.some(node=>node.className==='bubble assistant'),false);assert.equal(vm.runInContext('sessionDeviceFallback',a.context),true);assert.equal(vm.runInContext('voiceSession',a.context),true);assert.match(a.get('status').textContent,/голос устройства/);vm.runInContext('stopVoiceSession()',a.context);
+ vm.runInContext('talk.onclick()',a.context);await settle();a.endSpeech();await settle();await settle();assert.equal(a.utterances.length,1);assert.match(a.utterances[0].text,/Ответ/);assert.equal(a.get('chat').children.some(node=>node.className==='bubble assistant'),false);assert.equal(vm.runInContext('sessionDeviceFallback',a.context),true);assert.equal(vm.runInContext('voiceSession',a.context),true);assert.match(a.get('voice-detail').textContent,/голосом телефона/);vm.runInContext('stopVoiceSession()',a.context);
 });
 test('an unavailable selected voice does not block microphone and text answers',async()=>{
  const a=setup();await settle();vm.runInContext('prefs.engine="heygen";talk.onclick()',a.context);await settle();assert.equal(a.recorders.length,1);a.endSpeech();await settle();await settle();assert.ok(a.calls.some(c=>c.url==='/api/chat'));assert.equal(a.utterances.length,0);assert.equal(vm.runInContext('voiceSession',a.context),true);vm.runInContext('stopVoiceSession()',a.context);
@@ -156,7 +156,7 @@ test('guest chat is available without login and persists a separate local histor
 
 test('voice sphere uses a realistic portrait with reduced-motion support',()=>{
  const page=fs.readFileSync('web/index.html','utf8'),app=fs.readFileSync('web/app.js','utf8');
- assert.match(page,/id="nova-avatar"/);assert.match(page,/avatar-human\\.webp/);assert.match(page,/class="avatar-blink"/);
- assert.match(page,/portrait-speaking/);assert.match(page,/@media\\(prefers-reduced-motion:reduce\\)/);
- assert.match(app,/setProperty\\('--face-scale'/);
+ assert.match(page,/id="nova-avatar"/);assert.ok(page.includes("avatar-human.webp"));assert.match(page,/class="avatar-blink"/);
+ assert.match(page,/portrait-speaking/);assert.ok(page.includes("prefers-reduced-motion:reduce"));
+ assert.ok(app.includes("setProperty('--face-scale'"));
 });
