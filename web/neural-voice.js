@@ -28,8 +28,8 @@ class NeuralVoice{
     if(this.url)this.deps.revokeURL(this.url);this.url=this.deps.createURL(result.blob);const audio=new this.deps.Audio(this.url);this.player=audio;audio.playbackRate=rate||1;this.deps.onPlayer?.(audio);
     await new Promise((resolve,reject)=>{
      let settled=false;const timer=setTimeout(()=>finish(new Error('Воспроизведение не запустилось или зависло. Нажмите «Повторить озвучку».')),this.deps.playTimeoutMs||Math.max(25000,parts[index].length*160+10000));
-     const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve()};
-     this.release=()=>finish();audio.onended=()=>finish();audio.onerror=()=>finish(new Error('Не удалось воспроизвести звук.'));audio.onplaying=()=>{if(token===this.token)this.deps.onState('speaking')};
+     const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);this.deps.onMouth?.(false);error?reject(error):resolve()};
+     this.release=()=>finish();audio.onended=()=>finish();audio.onerror=()=>finish(new Error('Не удалось воспроизвести звук.'));audio.onplaying=()=>{if(token===this.token)this.deps.onState('speaking')};audio.ontimeupdate=()=>{if(token!==this.token||!audio.duration)return;const position=Math.min(parts[index].length-1,Math.floor(audio.currentTime/audio.duration*parts[index].length));const character=parts[index].charAt(position).toLowerCase();this.deps.onMouth?.(/[аеёиоуыэюяaeiouy]/.test(character))};
      Promise.resolve().then(()=>audio.play()).catch(()=>finish(new Error('Браузер не разрешил звук. Нажмите «Повторить озвучку».')))
     });
     if(token!==this.token)return;
@@ -40,3 +40,4 @@ class NeuralVoice{
 }
 const api={NeuralVoice,chunks,sentenceChunks};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TalgatNeural=api;
 })(typeof window!=='undefined'?window:globalThis);
+

@@ -110,7 +110,8 @@ async function checkNeural(){try{const r=await fetch("/api/speech",{cache:"no-st
 function cloudVoice(){return ['heygen','neural','fish','qwen'].includes(prefs.engine)}
 function voiceReady(){return prefs.engine==='heygen'?heygenConfigured:prefs.engine==='qwen'?qwenConfigured:prefs.engine==='fish'?fishConfigured:neuralConfigured}
 checkNeural();
-function stopOutput(){clearTimeout(deviceSpeechTimer);deviceSpeechTimer=null;outputToken++;outputActive=false;neuralVoice?.stop();window.speechSynthesis?.cancel?.()}
+let mouthTimer=0;function setMouth(open){clearTimeout(mouthTimer);document.body.dataset.mouth=open?"open":"closed";if(open)mouthTimer=setTimeout(()=>{document.body.dataset.mouth="closed"},230)}
+function stopOutput(){clearTimeout(deviceSpeechTimer);deviceSpeechTimer=null;outputToken++;outputActive=false;setMouth(false);neuralVoice?.stop();window.speechSynthesis?.cancel?.()}
 function stopCapture(){recordingToken++;recognition?.abort?.();recognition=null;voiceController?.abort();voiceController=null}
 function say(source){
   if(!voice)return;
@@ -122,7 +123,7 @@ function say(source){
   if(cloudVoice()&&!sessionDeviceFallback){
     if(!voiceReady()){speechFailed(Error("Нейронный голос ещё не подключён. Проверьте настройки голоса."));return}
     outputActive=true;
-    if(!neuralVoice)neuralVoice=new TalgatNeural.NeuralVoice({lowLatency:true,fetch:(...args)=>protectedFetch(...args),Audio:window.Audio,createURL:blob=>URL.createObjectURL(blob),revokeURL:url=>URL.revokeObjectURL(url),onState:state=>{document.body.dataset.state=state==='preparing'?'thinking':'speaking';voiceFeedback(state,state==='preparing'?'Ответ получен. Ожидаю аудио от выбранного сервиса.':'Воспроизвожу ответ');$("status").textContent=state==='preparing'?"Готовлю голосовой ответ…":"Отвечаю · нейронный голос"},onEnd:()=>{outputActive=false;document.body.dataset.state='idle';voiceFeedback('idle','Ответ озвучен');if(voiceSession)startListening();else check()},onError:e=>{if(e.code==='voice_balance_required'&&voiceSession&&'speechSynthesis' in window){sessionDeviceFallback=true;outputActive=false;voiceFeedback('preparing','Баланс HeyGen исчерпан. Переключаюсь на голос телефона.');$('status').textContent='Баланс HeyGen исчерпан · использую голос телефона';say(source)}else speechFailed(e)}});
+    if(!neuralVoice)neuralVoice=new TalgatNeural.NeuralVoice({lowLatency:true,fetch:(...args)=>protectedFetch(...args),Audio:window.Audio,createURL:blob=>URL.createObjectURL(blob),revokeURL:url=>URL.revokeObjectURL(url),onMouth:setMouth,onState:state=>{document.body.dataset.state=state==='preparing'?'thinking':'speaking';if(state!=='speaking')setMouth(false);voiceFeedback(state,state==='preparing'?'Ответ получен. Ожидаю аудио от выбранного сервиса.':'Воспроизвожу ответ');$("status").textContent=state==='preparing'?"Готовлю голосовой ответ…":"Отвечаю · нейронный голос"},onEnd:()=>{outputActive=false;document.body.dataset.state='idle';voiceFeedback('idle','Ответ озвучен');if(voiceSession)startListening();else check()},onError:e=>{if(e.code==='voice_balance_required'&&voiceSession&&'speechSynthesis' in window){sessionDeviceFallback=true;outputActive=false;voiceFeedback('preparing','Баланс HeyGen исчерпан. Переключаюсь на голос телефона.');$('status').textContent='Баланс HeyGen исчерпан · использую голос телефона';say(source)}else speechFailed(e)}});
     neuralVoice.speak(text,prefs.language||'ru',Number($("voice-rate").value)||1,prefs.engine==='neural'?'openai':prefs.engine);return;
   }
   if(!('speechSynthesis' in window)){speechFailed(Error("Голос устройства недоступен."));return}
@@ -132,7 +133,8 @@ function say(source){
   const deep=prefs.engine==="deep";
   if(deep){u.pitch=0.75;u.rate*=0.92}
   u.onstart=()=>{if(token!==outputToken)return;voiceFeedback("speaking","Воспроизвожу ответ");document.body.dataset.state="speaking";$("status").textContent=deep?"Отвечаю · низкий голос устройства":"Отвечаю · голос устройства"};
-  u.onend=()=>{if(token!==outputToken)return;clearTimeout(deviceSpeechTimer);outputActive=false;voiceFeedback(sessionDeviceFallback&&voiceSession?"listening":"idle",sessionDeviceFallback&&voiceSession?"Баланс HeyGen исчерпан. Продолжаю разговор голосом телефона.":"Ответ озвучен");document.body.dataset.state=sessionDeviceFallback&&voiceSession?"listening":"idle";if(sessionDeviceFallback&&voiceSession)$("status").textContent="Слушаю · голос телефона";if(voiceSession)startListening();else check()};
+  u.onboundary=e=>{if(token!==outputToken)return;const ch=text.charAt(e.charIndex||0).toLowerCase();setMouth(/[аеёиоуыэюяaeiouy]/.test(ch))};
+  u.onend=()=>{if(token!==outputToken)return;setMouth(false);clearTimeout(deviceSpeechTimer);outputActive=false;voiceFeedback(sessionDeviceFallback&&voiceSession?"listening":"idle",sessionDeviceFallback&&voiceSession?"Баланс HeyGen исчерпан. Продолжаю разговор голосом телефона.":"Ответ озвучен");document.body.dataset.state=sessionDeviceFallback&&voiceSession?"listening":"idle";if(sessionDeviceFallback&&voiceSession)$("status").textContent="Слушаю · голос телефона";if(voiceSession)startListening();else check()};
   u.onerror=e=>{if(token!==outputToken)return;clearTimeout(deviceSpeechTimer);if(!["interrupted","canceled"].includes(e.error))speechFailed(Error(speechError(e.error)));else outputActive=false};
   const voices=speechSynthesis.getVoices();
   u.voice=voices.find(v=>v.lang.toLowerCase().startsWith(prefs.language||"ru"))||null;
@@ -322,7 +324,7 @@ function applyPrefs(){
   prefs.reasoningQuality=prefs.reasoningQuality==='deep'?'deep':'quick';
   prefs.listenPause=[2,4,6,8].includes(Number(prefs.listenPause))?Number(prefs.listenPause):2;
   prefs.theme=prefs.theme==='light'?'light':'dark';prefs.engine=['heygen','neural','fish','deep','qwen'].includes(prefs.engine)?prefs.engine:'device';prefs.language=['ru','kk','en'].includes(prefs.language)?prefs.language:'ru';prefs.font=Math.max(14,Math.min(20,Number(prefs.font)||16));prefs.rate=Math.max(.7,Math.min(1.3,Number(prefs.rate)||.95));prefs.motion=prefs.motion==='off'?'off':'on';prefs.memory=typeof prefs.memory==='string'?prefs.memory.slice(0,2000):'';
-  document.body.classList.toggle("light",prefs.theme==="light");
+  document.body.classList.toggle("light",prefs.theme==="light");document.body.classList.toggle("motion-off",prefs.motion==="off");
   document.documentElement.style.setProperty("--size",Math.max(14,Math.min(20,Number(prefs.font)||16))+"px");
   $("reasoning-quality").value=prefs.reasoningQuality;$("speech-engine").value=prefs.engine;$("listen-pause").value=String(prefs.listenPause);
   $("speech-language").value=["ru","kk","en"].includes(prefs.language)?prefs.language:"ru";
@@ -342,30 +344,11 @@ $('menu').onclick=()=>{document.body.classList.toggle('nav-open');updateNavigati
 $("navchat").onclick=()=>closeNavigation();
 for(const card of document.querySelectorAll("[data-prompt]"))card.onclick=()=>{$("question").value=card.dataset.prompt;$("question").focus()};
 // A deforming 3D graph: irregular filaments, depth and travelling energy pulses.
-let seed=72831;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
-const nodes=Array.from({length:390},()=>{const y=random()*2-1,a=random()*Math.PI*2,r=Math.sqrt(1-y*y);return{x:Math.cos(a)*r,y,z:Math.sin(a)*r,phase:random()*6.28}});
-const edges=[];for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){const a=nodes[i],b=nodes[j],d=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);if(d<.29&&d>.045)edges.push([i,j,random()])}
-let rotation=0,lastFrame=0;const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-function drawOrb(canvas,time){
- const box=canvas.getBoundingClientRect();if(!box.width||!box.height)return;
- const ratio=Math.min(devicePixelRatio||1,2),w=box.width,h=box.height;if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)}
- const ctx=canvas.getContext('2d');if(!ctx)return;ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
- const moving=prefs.motion!=='off'&&!reduced.matches,state=document.body.dataset.state||'idle',active=['listening','thinking','speaking','transcribing'].includes(state),t=moving?time/1000:0;
- const radius=Math.min(w,h)*.355,cx=w/2,cy=h/2,ca=Math.cos(rotation),sa=Math.sin(rotation),tilt=.18+Math.sin(t*.13)*.14,ct=Math.cos(tilt),st=Math.sin(tilt);
- const gradient=ctx.createRadialGradient(cx,cy,radius*.1,cx,cy,radius*1.4);gradient.addColorStop(0,'#5c8be508');gradient.addColorStop(.65,'#229bc716');gradient.addColorStop(1,'#124d8200');ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
- const points=nodes.map(p=>{const ripple=1+.06*Math.sin(p.phase+t*.7)+.035*Math.sin(p.y*8+t*(active?1.8:.5)),x=(p.x*ca-p.z*sa)*ripple,z=(p.x*sa+p.z*ca)*ripple,y=p.y*ripple*ct-z*st,depth=p.y*ripple*st+z*ct,perspective=1+depth*.12;return{x:cx+x*radius*perspective,y:cy+y*radius*perspective,z:depth}});
- ctx.globalCompositeOperation='lighter';
- for(const [i,j,phase] of edges){const a=points[i],b=points[j],depth=(a.z+b.z+2)/4,front=depth>.55;ctx.beginPath();ctx.moveTo(a.x,a.y);const bend=Math.sin(t*.5+phase*6)*3;ctx.quadraticCurveTo((a.x+b.x)/2+bend,(a.y+b.y)/2-bend,b.x,b.y);ctx.lineWidth=front?.65:.4;ctx.strokeStyle=phase>.78?`rgba(122,107,230,${.04+depth*.27})`:`rgba(90,218,240,${.03+depth*.35})`;ctx.stroke();
-  if(moving&&phase>.95){const progress=(t*(active?.6:.19)+phase*3)%1,x=a.x+(b.x-a.x)*progress,y=a.y+(b.y-a.y)*progress;ctx.beginPath();ctx.arc(x,y,front?1.5:1,0,Math.PI*2);ctx.fillStyle='rgba(176,243,255,'+(.2+depth*.65)+')';ctx.shadowBlur=front?9:0;ctx.shadowColor='#6be9ff';ctx.fill();ctx.shadowBlur=0}
- }
- for(let i=0;i<points.length;i++){const p=points[i],depth=(p.z+1.15)/2.3;ctx.beginPath();ctx.arc(p.x,p.y,.35+depth*.8,0,Math.PI*2);ctx.fillStyle='rgba(159,231,255,'+(.08+depth*.65)+')';ctx.fill()}
- for(let k=0;k<3;k++){ctx.save();ctx.translate(cx,cy);ctx.rotate(.35+k*.65+t*.035*(k%2?1:-1));ctx.beginPath();ctx.ellipse(0,0,radius*(1.17+k*.045),radius*(.31+k*.055),0,0,Math.PI*(1.5+k*.1));ctx.lineWidth=.6;ctx.strokeStyle=k===1?'#9299e230':'#68d7ef25';ctx.stroke();ctx.restore()}
- ctx.globalCompositeOperation='source-over';canvas.dataset.animation=moving?'rotating':'paused';canvas.dataset.state=state;
-}
-function animateOrb(time){
- if(time-lastFrame>40){const delta=Math.min(80,time-lastFrame||40);lastFrame=time;if(prefs.motion!=='off'&&!reduced.matches)rotation+=delta*(document.body.dataset.state==='thinking'?.00035:.00011);drawOrb($('orb'),time);const state=document.body.dataset.state;$("orb-state").textContent=state==='thinking'?'ФОРМИРУЮ ОТВЕТ':state==='speaking'?'ОЗВУЧИВАЮ':state==='listening'?'СЛУШАЮ ВАС':state==='transcribing'?'РАСПОЗНАЮ РЕЧЬ':'ГОТОВ К РАБОТЕ'}requestAnimationFrame(animateOrb);
-}
-requestAnimationFrame(animateOrb);
+function blinkAvatar(){if(prefs.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches){setTimeout(blinkAvatar,1800);return}document.body.classList.add('eyes-closed');setTimeout(()=>{document.body.classList.remove('eyes-closed');setTimeout(blinkAvatar,2600+Math.random()*3300)},115)}
+setTimeout(blinkAvatar,1800+Math.random()*2200);
+const avatarStateLabels={thinking:'ДУМАЮ',speaking:'ОТВЕЧАЮ',listening:'СЛУШАЮ ВАС',transcribing:'РАСПОЗНАЮ РЕЧЬ'};
+const avatarStateObserver=new MutationObserver(()=>{const state=document.body.dataset.state||'idle';$('orb-state').textContent=avatarStateLabels[state]||'ГОТОВ К ДИАЛОГУ';if(state!=='speaking')setMouth(false)});
+avatarStateObserver.observe(document.body,{attributes:true,attributeFilter:['data-state']});
 
 let activeAccount=undefined;
 window.TalgatSwitchAccount=id=>{
@@ -381,5 +364,6 @@ window.TalgatSwitchAccount=id=>{
 // Initialize the public guest workspace immediately; account module may replace it with a signed-in profile later.
 window.TalgatSwitchAccount(null);
 document.documentElement.classList.remove('account-loading');
+
 
 
