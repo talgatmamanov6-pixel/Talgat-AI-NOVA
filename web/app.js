@@ -23,7 +23,7 @@ function voiceFeedback(phase,detail='',level=0){
  const panel=$("voice-feedback"),title=$("voice-phase"),note=$("voice-detail"),meter=$("voice-meter");
  if(!panel||!title)return;
  panel.dataset.phase=phase;const label=({idle:'Готов к разговору',permission:'Включаю микрофон',listening:'Слушаю вас',pause:'Пауза — скоро отвечу',transcribing:'Распознаю речь',thinking:'Готовлю ответ',preparing:'Готовлю голос',speaking:'Отвечаю',error:'Нужна ваша помощь',auth:'Войдите для разговора'})[phase]||phase;if(title.textContent!==label)title.textContent=label;
- if(note)note.textContent=sessionDeviceFallback&&voiceSession&&phase==="listening"?"Баланс HeyGen исчерпан. Слушаю и отвечаю голосом телефона.":detail;if(meter){meter.style.setProperty('--voice-level',String(Math.max(0,Math.min(1,level))));meter.setAttribute('aria-valuenow',String(Math.round(level*100)))}document.documentElement.style.setProperty('--face-scale',(1+Math.max(0,Math.min(1,level))*.045).toFixed(3));
+ if(note)note.textContent=sessionDeviceFallback&&voiceSession&&phase==="listening"?"Облачный голос недоступен. Слушаю и отвечаю голосом телефона.":detail;if(meter){meter.style.setProperty('--voice-level',String(Math.max(0,Math.min(1,level))));meter.setAttribute('aria-valuenow',String(Math.round(level*100)))}document.documentElement.style.setProperty('--face-scale',(1+Math.max(0,Math.min(1,level))*.045).toFixed(3));
  const login=$("voice-login");if(login)login.hidden=phase!=='auth';
 }
 function clearVoiceError(){voiceError='';const node=$("voice-error");if(node){node.textContent='';node.hidden=true}$("voice-retry").hidden=true;$("voice-audio-retry").hidden=true}
@@ -123,7 +123,7 @@ function say(source){
   if(cloudVoice()&&!sessionDeviceFallback){
     if(!voiceReady()){speechFailed(Error("Нейронный голос ещё не подключён. Проверьте настройки голоса."));return}
     outputActive=true;
-    if(!neuralVoice)neuralVoice=new TalgatNeural.NeuralVoice({lowLatency:true,fetch:(...args)=>protectedFetch(...args),Audio:window.Audio,createURL:blob=>URL.createObjectURL(blob),revokeURL:url=>URL.revokeObjectURL(url),onMouth:setMouth,onState:state=>{document.body.dataset.state=state==='preparing'?'thinking':'speaking';if(state!=='speaking')setMouth(false);voiceFeedback(state,state==='preparing'?'Ответ получен. Ожидаю аудио от выбранного сервиса.':'Воспроизвожу ответ');$("status").textContent=state==='preparing'?"Готовлю голосовой ответ…":"Отвечаю · нейронный голос"},onEnd:()=>{outputActive=false;document.body.dataset.state='idle';voiceFeedback('idle','Ответ озвучен');if(voiceSession)startListening();else check()},onError:e=>{if(e.code==='voice_balance_required'&&voiceSession&&'speechSynthesis' in window){sessionDeviceFallback=true;outputActive=false;voiceFeedback('preparing','Баланс HeyGen исчерпан. Переключаюсь на голос телефона.');$('status').textContent='Баланс HeyGen исчерпан · использую голос телефона';say(source)}else speechFailed(e)}});
+    if(!neuralVoice)neuralVoice=new TalgatNeural.NeuralVoice({lowLatency:true,fetch:(...args)=>protectedFetch(...args),Audio:window.Audio,createURL:blob=>URL.createObjectURL(blob),revokeURL:url=>URL.revokeObjectURL(url),onMouth:setMouth,onState:state=>{document.body.dataset.state=state==='preparing'?'thinking':'speaking';if(state!=='speaking')setMouth(false);voiceFeedback(state,state==='preparing'?'Ответ получен. Ожидаю аудио от выбранного сервиса.':'Воспроизвожу ответ');$("status").textContent=state==='preparing'?"Готовлю голосовой ответ…":"Отвечаю · нейронный голос"},onEnd:()=>{outputActive=false;document.body.dataset.state='idle';voiceFeedback('idle','Ответ озвучен');if(voiceSession)startListening();else check()},onError:e=>{if(['voice_balance_required','rate_limit','voice_unavailable'].includes(e.code)&&voiceSession&&!sessionDeviceFallback&&'speechSynthesis' in window){sessionDeviceFallback=true;outputActive=false;voiceFeedback('preparing','Облачный голос недоступен. Переключаюсь на голос телефона.');$('status').textContent='Облачный голос недоступен · использую голос телефона';say(source)}else speechFailed(e)}});
     neuralVoice.speak(text,prefs.language||'ru',Number($("voice-rate").value)||1,prefs.engine==='neural'?'openai':prefs.engine);return;
   }
   if(!('speechSynthesis' in window)){speechFailed(Error("Голос устройства недоступен."));return}
@@ -134,7 +134,7 @@ function say(source){
   if(deep){u.pitch=0.75;u.rate*=0.92}
   u.onstart=()=>{if(token!==outputToken)return;voiceFeedback("speaking","Воспроизвожу ответ");document.body.dataset.state="speaking";$("status").textContent=deep?"Отвечаю · низкий голос устройства":"Отвечаю · голос устройства"};
   u.onboundary=e=>{if(token!==outputToken)return;const ch=text.charAt(e.charIndex||0).toLowerCase();setMouth(/[аеёиоуыэюяaeiouy]/.test(ch))};
-  u.onend=()=>{if(token!==outputToken)return;setMouth(false);clearTimeout(deviceSpeechTimer);outputActive=false;voiceFeedback(sessionDeviceFallback&&voiceSession?"listening":"idle",sessionDeviceFallback&&voiceSession?"Баланс HeyGen исчерпан. Продолжаю разговор голосом телефона.":"Ответ озвучен");document.body.dataset.state=sessionDeviceFallback&&voiceSession?"listening":"idle";if(sessionDeviceFallback&&voiceSession)$("status").textContent="Слушаю · голос телефона";if(voiceSession)startListening();else check()};
+  u.onend=()=>{if(token!==outputToken)return;setMouth(false);clearTimeout(deviceSpeechTimer);outputActive=false;voiceFeedback(sessionDeviceFallback&&voiceSession?"listening":"idle",sessionDeviceFallback&&voiceSession?"Облачный голос недоступен. Продолжаю разговор голосом телефона.":"Ответ озвучен");document.body.dataset.state=sessionDeviceFallback&&voiceSession?"listening":"idle";if(sessionDeviceFallback&&voiceSession)$("status").textContent="Слушаю · голос телефона";if(voiceSession)startListening();else check()};
   u.onerror=e=>{if(token!==outputToken)return;clearTimeout(deviceSpeechTimer);if(!["interrupted","canceled"].includes(e.error))speechFailed(Error(speechError(e.error)));else outputActive=false};
   const voices=speechSynthesis.getVoices();
   u.voice=voices.find(v=>v.lang.toLowerCase().startsWith(prefs.language||"ru"))||null;
@@ -344,11 +344,14 @@ $('menu').onclick=()=>{document.body.classList.toggle('nav-open');updateNavigati
 $("navchat").onclick=()=>closeNavigation();
 for(const card of document.querySelectorAll("[data-prompt]"))card.onclick=()=>{$("question").value=card.dataset.prompt;$("question").focus()};
 // A deforming 3D graph: irregular filaments, depth and travelling energy pulses.
+document.querySelectorAll?.('.avatar-lid')?.forEach(lid=>{if(lid.style)lid.style.animation='none'});
 function blinkAvatar(){if(prefs.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches){setTimeout(blinkAvatar,1800);return}document.body.classList.add('eyes-closed');setTimeout(()=>{document.body.classList.remove('eyes-closed');setTimeout(blinkAvatar,2600+Math.random()*3300)},115)}
 setTimeout(blinkAvatar,1800+Math.random()*2200);
 const avatarStateLabels={thinking:'ДУМАЮ',speaking:'ОТВЕЧАЮ',listening:'СЛУШАЮ ВАС',transcribing:'РАСПОЗНАЮ РЕЧЬ'};
+if(typeof MutationObserver==="function"){
 const avatarStateObserver=new MutationObserver(()=>{const state=document.body.dataset.state||'idle';$('orb-state').textContent=avatarStateLabels[state]||'ГОТОВ К ДИАЛОГУ';if(state!=='speaking')setMouth(false)});
 avatarStateObserver.observe(document.body,{attributes:true,attributeFilter:['data-state']});
+}
 
 let activeAccount=undefined;
 window.TalgatSwitchAccount=id=>{
