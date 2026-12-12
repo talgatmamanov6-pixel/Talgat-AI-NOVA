@@ -121,9 +121,9 @@ function say(source){
   const token=outputToken;
   const text=source.replace(/```[\s\S]*?```/g," Фрагмент кода на экране. ").replace(/\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$(?!\s)[^$\n]+?\$/g," Формула на экране. ").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").replace(/[`*_#~]/g," ").slice(0,4000);
   if(cloudVoice()&&!sessionDeviceFallback){
-    if(!voiceReady()){speechFailed(Error("Нейронный голос ещё не подключён. Проверьте настройки голоса."));return}
+    if(!voiceReady()&&prefs.engine!=="heygen"){speechFailed(Error("Нейронный голос ещё не подключён. Проверьте настройки голоса."));return}
     outputActive=true;
-    if(!neuralVoice)neuralVoice=new TalgatNeural.NeuralVoice({lowLatency:true,fetch:(...args)=>protectedFetch(...args),Audio:window.Audio,createURL:blob=>URL.createObjectURL(blob),revokeURL:url=>URL.revokeObjectURL(url),onMouth:setMouth,onState:state=>{document.body.dataset.state=state==='preparing'?'thinking':'speaking';if(state!=='speaking')setMouth(false);voiceFeedback(state,state==='preparing'?'Ответ получен. Ожидаю аудио от выбранного сервиса.':'Воспроизвожу ответ');$("status").textContent=state==='preparing'?"Готовлю голосовой ответ…":"Отвечаю · нейронный голос"},onEnd:()=>{outputActive=false;document.body.dataset.state='idle';voiceFeedback('idle','Ответ озвучен');if(voiceSession)startListening();else check()},onError:e=>{if(['voice_balance_required','voice_rate_limited','voice_provider_error','voice_not_configured'].includes(e.code)&&voiceSession&&!sessionDeviceFallback&&'speechSynthesis' in window){sessionDeviceFallback=true;outputActive=false;voiceFeedback('preparing','Облачный голос недоступен. Переключаюсь на голос телефона.');$('status').textContent='Облачный голос недоступен · использую голос телефона';say(source)}else speechFailed(e)}});
+    if(!neuralVoice)neuralVoice=new TalgatNeural.NeuralVoice({lowLatency:true,fetch:(...args)=>protectedFetch(...args),Audio:window.Audio,createURL:blob=>URL.createObjectURL(blob),revokeURL:url=>URL.revokeObjectURL(url),onMouth:setMouth,onState:state=>{document.body.dataset.state=state==='preparing'?'thinking':'speaking';if(state!=='speaking')setMouth(false);voiceFeedback(state,state==='preparing'?'Ответ получен. Ожидаю аудио от выбранного сервиса.':'Воспроизвожу ответ');$("status").textContent=state==='preparing'?"Готовлю голосовой ответ…":"Отвечаю · нейронный голос"},onEnd:()=>{outputActive=false;document.body.dataset.state='idle';voiceFeedback('idle','Ответ озвучен');if(voiceSession)startListening();else check()},onError:e=>speechFailed(e)});
     neuralVoice.speak(text,prefs.language||'ru',Number($("voice-rate").value)||1,prefs.engine==='neural'?'openai':prefs.engine);return;
   }
   if(!('speechSynthesis' in window)){speechFailed(Error("Голос устройства недоступен."));return}
@@ -357,6 +357,7 @@ function applyPrefs(){
   if(prefs.responseSpeedVersion!==1){prefs.reasoningQuality="quick";prefs.responseSpeedVersion=1}
   prefs.reasoningQuality=prefs.reasoningQuality==='deep'?'deep':'quick';
   prefs.listenPause=[1.2,2,4,6,8].includes(Number(prefs.listenPause))?Number(prefs.listenPause):2;
+  if(!prefs.restoreOwnerVoice8){prefs.engine='heygen';prefs.restoreOwnerVoice8=true}
   prefs.theme=prefs.theme==='light'?'light':'dark';prefs.engine=['heygen','neural','fish','deep','qwen'].includes(prefs.engine)?prefs.engine:'device';prefs.language=['ru','kk','en'].includes(prefs.language)?prefs.language:'ru';prefs.font=Math.max(14,Math.min(20,Number(prefs.font)||16));prefs.rate=Math.max(.7,Math.min(1.3,Number(prefs.rate)||.95));prefs.motion=prefs.motion==='off'?'off':'on';prefs.memory=typeof prefs.memory==='string'?prefs.memory.slice(0,2000):'';
   document.body.classList.toggle("light",prefs.theme==="light");document.body.classList.toggle("motion-off",prefs.motion==="off");
   document.documentElement.style.setProperty("--size",Math.max(14,Math.min(20,Number(prefs.font)||16))+"px");
