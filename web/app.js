@@ -22,7 +22,7 @@ let voiceError='',lastSpokenSource='',deviceSpeechTimer=null,sharedAudioContext=
 function voiceFeedback(phase,detail='',level=0){
  const panel=$("voice-feedback"),title=$("voice-phase"),note=$("voice-detail"),meter=$("voice-meter");
  if(!panel||!title)return;
- panel.dataset.phase=phase;const label=({idle:'Готов к разговору',permission:'Включаю микрофон',listening:'Слушаю вас',pause:'Пауза — скоро отвечу',transcribing:'Распознаю речь',thinking:'Готовлю ответ',preparing:'Готовлю голос',speaking:'Отвечаю',error:'Нужна ваша помощь',auth:'Войдите для разговора'})[phase]||phase;if(title.textContent!==label)title.textContent=label;
+ panel.dataset.phase=phase;const label=({idle:'Готов к разговору',permission:'Включаю микрофон',listening:'Слушаю вас',pause:'Пауза — скоро отвечу',transcribing:'Распознаю речь',thinking:'Готовлю ответ',preparing:'Готовлю голос',speaking:'Отвечаю',error:'Нужна ваша помощь',auth:'Войдите для разговора'})[phase]||phase;if(live.open){live.querySelector("strong").textContent=label;live.querySelector("p").textContent=detail;if(phase==="error"||phase==="auth")live.close()}if(title.textContent!==label)title.textContent=label;
  if(note)note.textContent=sessionDeviceFallback&&voiceSession&&phase==="listening"?"Облачный голос недоступен. Слушаю и отвечаю голосом телефона.":detail;if(meter){meter.style.setProperty('--voice-level',String(Math.max(0,Math.min(1,level))));meter.setAttribute('aria-valuenow',String(Math.round(level*100)))}document.documentElement.style.setProperty('--face-scale',(1+Math.max(0,Math.min(1,level))*.045).toFixed(3));
  const login=$("voice-login");if(login)login.hidden=phase!=='auth';
 }
@@ -189,7 +189,7 @@ $("newchat").onclick=()=>switchDialog();
 // Audio is recorded locally and transcribed by the protected server endpoint.
 const talk=document.createElement("button");talk.className="navitem";talk.textContent="◉  Голосовой режим";talk.id="voice-dialog";talk.setAttribute("aria-pressed","false");$("settings-open").before(talk);
 function stopVoiceSession(){
- voiceSession=false;sessionDeviceFallback=false;stopOutput();stopCapture();if(sharedAudioContext){const context=sharedAudioContext;sharedAudioContext=null;context.close().catch(()=>{})}
+ live.close();voiceSession=false;sessionDeviceFallback=false;stopOutput();stopCapture();if(sharedAudioContext){const context=sharedAudioContext;sharedAudioContext=null;context.close().catch(()=>{})}
  talk.textContent="◉  Голосовой режим";talk.setAttribute("aria-pressed","false");
  $("stage-voice").lastElementChild.textContent="Начать разговор";document.body.dataset.state="idle";$("status").textContent="Разговор завершён";voiceFeedback("idle","Разговор остановлен. Можно начать снова.");document.documentElement.style.setProperty("--audiolevel","0");
 }
@@ -211,7 +211,7 @@ async function captureVoice(dictation){
   const resumeError=await audioReadyWithTimeout(audioReady);if(resumeError)throw resumeError;if(token!==recordingToken||cancelled){cleanup();return}
   const analyser=audioContext.createAnalyser();analyser.fftSize=1024;inputSource=audioContext.createMediaStreamSource(stream);inputSource.connect(analyser);
   const samples=new Float32Array(analyser.fftSize),types=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'],mime=typeof MediaRecorder.isTypeSupported==='function'?types.find(t=>MediaRecorder.isTypeSupported(t)):undefined;
-  recorder=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:48000}:{});const chunks=[];const started=performance.now();let lastSpeech=started,noiseFloor=.0004;
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:48000}:{});const chunks=[];const started=performance.now();let lastSpeech=started,noiseFloor=.0004,streak=0;const levels=[];
   recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   recorder.onerror=()=>{cancelled=true;cleanup();if(token!==recordingToken)return;stopVoiceSession();$("status").textContent="Не удалось записать микрофон. Попробуйте ещё раз."};
   recorder.onstop=async()=>{
@@ -233,20 +233,31 @@ async function captureVoice(dictation){
   watchdog=setInterval(()=>{
    if(token!==recordingToken||cancelled){if(recorder.state==='recording')recorder.stop();return}
    analyser.getFloatTimeDomainData(samples);const rms=Math.sqrt(samples.reduce((n,x)=>n+x*x,0)/samples.length),now=performance.now();
-   const level=Math.min(1,Math.sqrt(rms)*7);document.documentElement.style.setProperty('--audiolevel',String(level));voiceFeedback(spoken&&rms<.0012?'pause':'listening',`Микрофон включён · ${Math.floor((now-started)/1000)} с · ${rms>.0012?'речь слышна':'ожидаю речь или паузу'}`,level);
-   // Track quiet background only; do not learn the speaker's voice as noise.
-   const threshold=Math.max(.0012,Math.min(.009,noiseFloor*2.4));
-   if(rms>threshold){spoken=true;lastSpeech=now}else if(rms<Math.max(.0007,noiseFloor*1.5)){noiseFloor=noiseFloor*.96+rms*.04}
-   const pause=([2,4,6,8].includes(Number(prefs.listenPause))?Number(prefs.listenPause):2)*1000;
+   levels.push(rms);
+   if(levels.length>35)levels.shift();
+   if(levels.length>=6){
+    const sorted=levels.slice().sort((a,b)=>a-b);
+    const low=sorted[Math.floor(sorted.length*.15)];
+    if(!spoken||low<noiseFloor||sorted[Math.floor(sorted.length*.85)]<low*1.55)noiseFloor=low;
+   }
+   const active=rms>Math.max(.0012,noiseFloor*1.95);
+   streak=active?streak+1:0;
+   if((streak>=2&&levels.length>=6)||(levels.length===6&&levels.filter(v=>v>Math.max(.0012,noiseFloor*1.95)).length>=2)){spoken=true;lastSpeech=now}
+   if(spoken&&active)lastSpeech=now;
+   const level=Math.min(1,Math.sqrt(Math.max(0,rms-noiseFloor))*6);
+   document.documentElement.style.setProperty('--audiolevel',String(level));
+   const waiting=spoken&&now-lastSpeech>320;
+   voiceFeedback(waiting?'pause':'listening',waiting?'Если хотите продолжить, говорите…':active?'Слышу вас':'Начните говорить',level);
+   const pause=([1.2,2,4,6,8].includes(Number(prefs.listenPause))?Number(prefs.listenPause):2)*1000;
    reachedLimit=now-started>=120000;
-   if((spoken&&now-lastSpeech>pause&&now-started>2000)||reachedLimit||(!spoken&&now-started>30000)){if(recorder.state==='recording')recorder.stop()}
+   if((spoken&&now-lastSpeech>pause&&now-started>1400)||reachedLimit||(!spoken&&now-started>30000)){if(recorder.state==='recording')recorder.stop()}
   },80);
  }catch(e){cleanup();if(token===recordingToken){recognition=null;stopVoiceSession();voiceFailure(e.name==='NotAllowedError'?'Разрешите доступ к микрофону в настройках приложения или браузера.':e.name==='NotFoundError'?'Микрофон не найден.':e.message||'Не удалось включить запись микрофона.')}}
 }
 talk.onclick=()=>{
  if(voiceSession){stopVoiceSession();stopOutput();check();return}
  if(!voiceAccountReady())return;clearVoiceError();if(cloudVoice()&&!voiceReady())voiceFailure("Выбранная озвучка пока недоступна. Микрофон и текстовые ответы продолжат работать.");
- stopCapture();stopOutput();voiceSession=true;voice=true;$("voice").textContent="◉ Озвучка: вкл.";$("voice").setAttribute('aria-pressed','true');talk.textContent="■  Остановить диалог";talk.setAttribute('aria-pressed','true');
+ stopCapture();stopOutput();voiceSession=true;live.showModal();voice=true;$("voice").textContent="◉ Озвучка: вкл.";$("voice").setAttribute('aria-pressed','true');talk.textContent="■  Остановить диалог";talk.setAttribute('aria-pressed','true');
  $("stage-voice").lastElementChild.textContent="Остановить диалог";closeNavigation();startListening();
 };
 $("stage-voice").onclick=()=>talk.onclick();
@@ -316,13 +327,36 @@ for(const mode of ['chat','code'])$("mode-"+mode).onclick=()=>{workMode=mode;for
 const fitViewport=()=>document.documentElement.style.setProperty('--appheight',(window.visualViewport?.height||innerHeight)+'px');window.visualViewport?.addEventListener('resize',fitViewport);window.addEventListener('resize',fitViewport);fitViewport();
 // Local preferences never contain provider credentials.
 let prefsKey="talgat-ui-preferences-guest";
-let prefs={theme:"dark",font:16,rate:0.95,motion:"on",memory:"",language:"ru",engine:"device",listenPause:2,reasoningQuality:"quick"};
+const pauseMenu=$("listen-pause");
+pauseMenu.options[0].text="После 2 секунд тишины";
+pauseMenu.prepend(new Option("После 1,2 секунды тишины · по умолчанию","1.2"));
+const live=document.createElement("dialog");
+live.id="nova-live";
+live.setAttribute("aria-label","Голосовой диалог");
+live.innerHTML=`<style>
+#nova-live{width:min(88vw,390px);box-sizing:border-box;border:1px solid #354558;border-radius:32px;background:#091322;color:#effaff;text-align:center;padding:28px 18px;max-height:92dvh}
+#nova-live::backdrop{background:#040914ed}
+#nova-live img{display:block;margin:32px auto;width:min(52vw,32dvh,224px);aspect-ratio:1;object-fit:contain;border-radius:50%;background:radial-gradient(#296375,#111e38);box-shadow:0 0 0 2px #77e8ff,0 0 0 calc(6px + 18px * var(--audiolevel,0)) #49cfff30,0 0 52px #489fff66;transition:box-shadow .09s}
+#nova-live p{color:#bfd4e7;font-size:14px;min-height:42px}
+#nova-live button{padding:14px 23px;border:0;border-radius:30px;background:#ffdede;color:#831b32;font-weight:600}
+</style><small>TALGAT AI　 /　 NOVA</small><img alt="" src="/avatar-speaking.webp"><strong aria-live="polite"></strong><p></p><button type="button">Завершить разговор</button>`;
+document.body.append(live);
+const portrait=live.querySelector("img");
+function syncPortrait(){
+ const src=document.querySelector(document.body.dataset.mouth==="open"?".avatar-face-open":".avatar-face-closed")?.src;
+ if(src&&portrait.src!==src)portrait.src=src;
+}
+new MutationObserver(syncPortrait).observe(document.body,{attributes:true,attributeFilter:["data-mouth"]});
+syncPortrait();
+live.querySelector("button").onclick=()=>stopVoiceSession();
+live.oncancel=e=>{e.preventDefault();stopVoiceSession()};
+let prefs={theme:"dark",font:16,rate:0.95,motion:"on",memory:"",language:"ru",engine:"device",listenPause:1.2,reasoningQuality:"quick"};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||"{}"))}catch{}
 function applyPrefs(){
-  if(prefs.autoReplyVersion!==1){prefs.listenPause=2;prefs.autoReplyVersion=1}
+  if(prefs.autoReplyVersion!==1){prefs.listenPause=1.2;prefs.autoReplyVersion=1}
   if(prefs.responseSpeedVersion!==1){prefs.reasoningQuality="quick";prefs.responseSpeedVersion=1}
   prefs.reasoningQuality=prefs.reasoningQuality==='deep'?'deep':'quick';
-  prefs.listenPause=[2,4,6,8].includes(Number(prefs.listenPause))?Number(prefs.listenPause):2;
+  prefs.listenPause=[1.2,2,4,6,8].includes(Number(prefs.listenPause))?Number(prefs.listenPause):2;
   prefs.theme=prefs.theme==='light'?'light':'dark';prefs.engine=['heygen','neural','fish','deep','qwen'].includes(prefs.engine)?prefs.engine:'device';prefs.language=['ru','kk','en'].includes(prefs.language)?prefs.language:'ru';prefs.font=Math.max(14,Math.min(20,Number(prefs.font)||16));prefs.rate=Math.max(.7,Math.min(1.3,Number(prefs.rate)||.95));prefs.motion=prefs.motion==='off'?'off':'on';prefs.memory=typeof prefs.memory==='string'?prefs.memory.slice(0,2000):'';
   document.body.classList.toggle("light",prefs.theme==="light");document.body.classList.toggle("motion-off",prefs.motion==="off");
   document.documentElement.style.setProperty("--size",Math.max(14,Math.min(20,Number(prefs.font)||16))+"px");
@@ -345,8 +379,7 @@ $("navchat").onclick=()=>closeNavigation();
 for(const card of document.querySelectorAll("[data-prompt]"))card.onclick=()=>{$("question").value=card.dataset.prompt;$("question").focus()};
 // A deforming 3D graph: irregular filaments, depth and travelling energy pulses.
 document.querySelectorAll?.('.avatar-lid')?.forEach(lid=>{if(lid.style)lid.style.animation='none'});
-function blinkAvatar(){if(prefs.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches){setTimeout(blinkAvatar,1800);return}document.body.classList.add('eyes-closed');setTimeout(()=>{document.body.classList.remove('eyes-closed');setTimeout(blinkAvatar,2600+Math.random()*3300)},115)}
-setTimeout(blinkAvatar,1800+Math.random()*2200);
+
 const avatarStateLabels={thinking:'ДУМАЮ',speaking:'ОТВЕЧАЮ',listening:'СЛУШАЮ ВАС',transcribing:'РАСПОЗНАЮ РЕЧЬ'};
 if(typeof MutationObserver==="function"){
 const avatarStateObserver=new MutationObserver(()=>{const state=document.body.dataset.state||'idle';$('orb-state').textContent=avatarStateLabels[state]||'ГОТОВ К ДИАЛОГУ';if(state!=='speaking')setMouth(false)});
@@ -360,7 +393,7 @@ window.TalgatSwitchAccount=id=>{
  storageKey="talgat-ai-2-history-"+(id||"guest");prefsKey="talgat-ui-preferences-"+(id||"guest");
  if(id){try{if(window.TalgatDialogs){dialogStore=window.TalgatDialogs.createStore({storage:localStorage,userId:id});history=dialogStore.messages()}else{const data=JSON.parse(localStorage.getItem(storageKey)||"[]");if(Array.isArray(data))history=data.filter(m=>["user","assistant"].includes(m?.role)&&typeof m.content==="string")}}catch{$("status").textContent="Не удалось открыть личную историю. Проверьте свободное место на устройстве."}}else{try{const data=JSON.parse(localStorage.getItem(storageKey)||"[]");if(Array.isArray(data))history=data.filter(m=>["user","assistant"].includes(m?.role)&&typeof m.content==="string").slice(-20)}catch{}}
  paintConversation();renderDialogList();
- prefs={theme:"dark",font:16,rate:.95,motion:"on",memory:"",language:"ru",engine:"device",listenPause:2,reasoningQuality:"quick"};
+ prefs={theme:"dark",font:16,rate:.95,motion:"on",memory:"",language:"ru",engine:"device",listenPause:1.2,reasoningQuality:"quick"};
 
  try{Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||"{}"))}catch{}if(id&&heygenConfigured&&prefs.heygenVoiceVersion!==1){prefs.engine="heygen";prefs.rate=1;prefs.heygenVoiceVersion=1}applyPrefs();
 };
