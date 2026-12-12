@@ -94,7 +94,7 @@ test('quick default can be explicitly changed back to deep mode',async()=>{
  const a=setup();await settle();assert.equal(vm.runInContext('prefs.reasoningQuality',a.context),'quick');vm.runInContext('prefs.reasoningQuality="deep";applyPrefs()',a.context);assert.equal(a.get('reasoning-quality').value,'deep');
 });
 test('a fresh authenticated account keeps the approved voice after provider setup resolves first',async()=>{
- const a=setup({voiceStatus:{providers:{heygen:{configured:true}}}});await settle();vm.runInContext('TalgatSwitchAccount("fresh-user")',a.context);assert.equal(vm.runInContext('prefs.engine',a.context),'heygen');assert.equal(vm.runInContext('prefs.heygenVoiceVersion',a.context),1);
+ const a=setup({voiceStatus:{providers:{heygen:{configured:true}}}});await settle();vm.runInContext('TalgatSwitchAccount("fresh-user")',a.context);assert.equal(vm.runInContext('prefs.engine',a.context),'heygen');assert.equal(vm.runInContext('prefs.heygenVoiceVersion',a.context),2);
 });
 test('personal dialog UI preserves previous chat and sends only the opened conversation context',async()=>{
  const a=setup();await settle();const data=new Map();a.context.localStorage={getItem:key=>data.get(key)||null,setItem:(key,value)=>data.set(key,value)};a.context.TalgatDialogs=require('../web/dialogs.js');
@@ -121,9 +121,9 @@ test('speech provider failure keeps the answer in chat and resumes listening wit
  const a=setup({voiceStatus:{providers:{heygen:{configured:true}}}});await settle();a.context.TalgatNeural={NeuralVoice:class{constructor(d){this.d=d}stop(){}speak(){this.d.onError(Error('Сервис голоса недоступен'))}}};
  vm.runInContext('talk.onclick()',a.context);await settle();a.endSpeech();await settle();await settle();assert.equal(vm.runInContext('history.at(-1).role',a.context),'assistant');assert.equal(vm.runInContext('voiceSession',a.context),true);assert.equal(a.recorders.length,2);assert.match(a.get('voice-error').textContent,/озвучка не сработала/);assert.equal(a.get('voice-audio-retry').hidden,false);assert.equal(vm.runInContext('prefs.engine',a.context),'heygen');vm.runInContext('stopVoiceSession()',a.context);
 });
-test('HeyGen balance exhaustion falls back to device speech without printing the reply',async()=>{
+test('HeyGen balance exhaustion never substitutes device speech',async()=>{
  const a=setup({instantSpeech:true,voiceStatus:{providers:{heygen:{configured:true}}}});await settle();a.context.TalgatNeural={NeuralVoice:class{constructor(deps){this.deps=deps}stop(){}speak(){this.deps.onError(Object.assign(Error('Для выбранного голоса требуется баланс HeyGen.'),{status:402,code:'voice_balance_required',provider:'heygen'}))}}};
- vm.runInContext('talk.onclick()',a.context);await settle();a.endSpeech();await settle();await settle();assert.equal(a.utterances.length,1);assert.match(a.utterances[0].text,/Ответ/);assert.equal(a.get('chat').children.some(node=>node.className==='bubble assistant'),false);assert.equal(vm.runInContext('sessionDeviceFallback',a.context),true);assert.equal(vm.runInContext('voiceSession',a.context),true);assert.match(a.get('voice-detail').textContent,/голосом телефона/);vm.runInContext('stopVoiceSession()',a.context);
+ vm.runInContext('talk.onclick()',a.context);await settle();a.endSpeech();await settle();await settle();assert.equal(a.utterances.length,0);assert.equal(vm.runInContext('sessionDeviceFallback',a.context),false);assert.equal(vm.runInContext('prefs.engine',a.context),'heygen');assert.match(vm.runInContext('voiceError',a.context),/баланс HeyGen/);
 });
 test('an unavailable selected voice does not block microphone and text answers',async()=>{
  const a=setup();await settle();vm.runInContext('prefs.engine="heygen";talk.onclick()',a.context);await settle();assert.equal(a.recorders.length,1);a.endSpeech();await settle();await settle();assert.ok(a.calls.some(c=>c.url==='/api/chat'));assert.equal(a.utterances.length,0);assert.equal(vm.runInContext('voiceSession',a.context),true);vm.runInContext('stopVoiceSession()',a.context);
