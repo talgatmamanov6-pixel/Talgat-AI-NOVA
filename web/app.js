@@ -242,12 +242,12 @@ async function captureVoice(dictation){
    }
    const active=rms>Math.max(.0012,noiseFloor*1.95);
    streak=active?streak+1:0;
-   if((streak>=2&&levels.length>=6)||(levels.length===6&&levels.filter(v=>v>Math.max(.0012,noiseFloor*1.95)).length>=2)){spoken=true;lastSpeech=now}
+   if((streak>=2&&levels.length>=6)||(!spoken&&levels.length>=6&&levels.filter(v=>v>Math.max(.0012,noiseFloor*1.95)).length>=2)){spoken=true;lastSpeech=now}
    if(spoken&&active)lastSpeech=now;
-   const level=Math.min(1,Math.sqrt(Math.max(0,rms-noiseFloor))*6);
+   const level=Math.min(1,Math.sqrt(Math.max(rms*.8,rms-noiseFloor))*6);
    document.documentElement.style.setProperty('--audiolevel',String(level));
    const waiting=spoken&&now-lastSpeech>320;
-   voiceFeedback(waiting?'pause':'listening',waiting?'Если хотите продолжить, говорите…':active?'Слышу вас':'Начните говорить',level);
+   voiceFeedback(waiting?'pause':'listening',waiting?'Если хотите продолжить, говорите…':active?'Ваша речь слышна':'Начните говорить',level);
    const pause=([1.2,2,4,6,8].includes(Number(prefs.listenPause))?Number(prefs.listenPause):2)*1000;
    reachedLimit=now-started>=120000;
    if((spoken&&now-lastSpeech>pause&&now-started>1400)||reachedLimit||(!spoken&&now-started>30000)){if(recorder.state==='recording')recorder.stop()}
