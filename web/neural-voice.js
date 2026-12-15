@@ -18,7 +18,7 @@ class NeuralVoice{
      if(provider==='local'){const blob=await this.deps.synthesize(parts[index]);return {blob}}
      const res=await this.deps.fetch('/api/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:parts[index],language,provider}),signal:request.signal});
      if(!res.ok){const data=await res.json().catch(()=>({}));const error=new Error(data.error||'Не удалось получить голосовой ответ.');error.status=res.status;error.code=data.code;error.provider=data.provider;throw error}
-     const blob=await res.blob();if(blob.type&&!/^audio\\//.test(blob.type)&&blob.type!=='application/octet-stream')throw new Error('Сервис вернул неверный формат звука.');if(!blob.size)throw new Error('Сервис вернул пустую аудиозапись.');return {blob};
+     const blob=await res.blob();if(blob.type&&!/^audio\//.test(blob.type)&&blob.type!=='application/octet-stream')throw new Error('Сервис вернул неверный формат звука.');if(!blob.size)throw new Error('Сервис вернул пустую аудиозапись.');return {blob};
     }catch(error){return {error}}finally{clearTimeout(timer);this.requests.delete(request)}
    })();pending.set(index,promise);return promise;
   };
