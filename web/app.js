@@ -106,7 +106,7 @@ async function check(){
 }
 check();
 let neuralVoice=null,neuralConfigured=false,fishConfigured=false,qwenConfigured=false,heygenConfigured=false,outputToken=0,outputActive=false;
-async function checkNeural(){try{const r=await fetch("/api/speech",{cache:"no-store"});const d=await r.json();neuralConfigured=r.ok&&d.providers?.openai?.configured===true;fishConfigured=r.ok&&d.providers?.fish?.configured===true;qwenConfigured=r.ok&&d.providers?.qwen?.configured===true;heygenConfigured=r.ok&&d.providers?.heygen?.configured===true;for(const [value,configured] of [['heygen',heygenConfigured],['qwen',qwenConfigured],['neural',neuralConfigured],['fish',fishConfigured]]){const option=$("speech-engine").querySelector?.('option[value='+value+']');if(option)option.disabled=!configured}if(heygenConfigured&&prefs.heygenVoiceVersion!==2){prefs.engine="heygen";prefs.rate=1;prefs.heygenVoiceVersion=2;applyPrefs()}$("neural-status").textContent='Ваш голос: '+(heygenConfigured?'настроен':'не подключён')+' · Fish Audio: '+(fishConfigured?'настроен':'не подключён')+' · OpenAI: '+(neuralConfigured?'настроен':'не подключён')}catch{$("neural-status").textContent="Не удалось проверить нейронную озвучку"}}
+async function checkNeural(){try{const r=await fetch("/api/speech",{cache:"no-store"});const d=await r.json();neuralConfigured=r.ok&&d.providers?.openai?.configured===true;fishConfigured=r.ok&&d.providers?.fish?.configured===true;qwenConfigured=r.ok&&d.providers?.qwen?.configured===true;heygenConfigured=r.ok&&d.providers?.heygen?.configured===true;for(const [value,configured] of [['heygen',heygenConfigured],['qwen',qwenConfigured],['neural',neuralConfigured],['fish',fishConfigured]]){const option=$("speech-engine").querySelector?.('option[value='+value+']');if(option)option.disabled=!configured}if(heygenConfigured&&prefs.heygenVoiceVersion!==3){prefs.engine="heygen";prefs.rate=1;prefs.heygenVoiceVersion=3;applyPrefs()}$("neural-status").textContent='Ваш голос: '+(heygenConfigured?'настроен':'не подключён')+' · Fish Audio: '+(fishConfigured?'настроен':'не подключён')+' · OpenAI: '+(neuralConfigured?'настроен':'не подключён')}catch{$("neural-status").textContent="Не удалось проверить нейронную озвучку"}}
 function cloudVoice(){return ['heygen','neural','fish','qwen'].includes(prefs.engine)}
 function voiceReady(){return prefs.engine==='heygen'?heygenConfigured:prefs.engine==='qwen'?qwenConfigured:prefs.engine==='fish'?fishConfigured:neuralConfigured}
 checkNeural();
@@ -395,7 +395,7 @@ window.TalgatSwitchAccount=id=>{
  paintConversation();renderDialogList();
  prefs={theme:"dark",font:16,rate:.95,motion:"on",memory:"",language:"ru",engine:"device",listenPause:1.2,reasoningQuality:"quick"};
 
- try{Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||"{}"))}catch{}if(id&&heygenConfigured&&prefs.heygenVoiceVersion!==2){prefs.engine="heygen";prefs.rate=1;prefs.heygenVoiceVersion=2}applyPrefs();
+ try{Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||"{}"))}catch{}if(id&&heygenConfigured&&prefs.heygenVoiceVersion!==3){prefs.engine="heygen";prefs.rate=1;prefs.heygenVoiceVersion=3}applyPrefs();
 };
 // Initialize the public guest workspace immediately; account module may replace it with a signed-in profile later.
 window.TalgatSwitchAccount(null);
