@@ -9,12 +9,13 @@ class NeuralVoice{
  constructor(deps){this.deps=deps;this.token=0;this.requests=new Set();this.player=null;this.url=null;this.release=null}
  stop(){this.token++;for(const request of this.requests)request.abort();this.requests.clear();if(this.player){this.player.pause();this.player.src='';this.player=null}if(this.url){this.deps.revokeURL(this.url);this.url=null}this.release?.();this.release=null}
  async speak(text,language,rate,provider='openai'){
-  this.stop();const token=this.token,parts=provider==="qwen"?chunks(text,120):this.deps.lowLatency?sentenceChunks(text):chunks(text),pending=new Map();
+  this.stop();const token=this.token,parts=["qwen","local"].includes(provider)?chunks(text,120):this.deps.lowLatency?sentenceChunks(text):chunks(text),pending=new Map();
   const prepare=index=>{
    if(pending.has(index))return pending.get(index);
    const promise=(async()=>{
     const request=new AbortController();this.requests.add(request);const timer=setTimeout(()=>request.abort(),this.deps.timeoutMs||(["qwen","heygen"].includes(provider)?55000:30000));
     try{
+     if(provider==='local'){const blob=await this.deps.synthesize(parts[index]);return {blob}}
      const res=await this.deps.fetch('/api/speech',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:parts[index],language,provider}),signal:request.signal});
      if(!res.ok){const data=await res.json().catch(()=>({}));const error=new Error(data.error||'Не удалось получить голосовой ответ.');error.status=res.status;error.code=data.code;error.provider=data.provider;throw error}
      const blob=await res.blob();if(blob.type&&!/^audio\//.test(blob.type)&&blob.type!=='application/octet-stream')throw new Error('Сервис вернул неверный формат звука.');if(!blob.size)throw new Error('Сервис вернул пустую аудиозапись.');return {blob};
