@@ -4,7 +4,7 @@ const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control
 const env=name=>{try{return Netlify.env.get(name)}catch{return undefined}};
 async function speech(req){
  const openaiKey=env('TALGAT_TTS_API_KEY'),fishKey=env('FISH_API_KEY'),fishVoice=env('FISH_VOICE_ID');
- const heygenKey=env('HEYGEN_API_KEY'),heygenVoice=env('HEYGEN_VOICE_ID')||'2298ae4b21174051a80ab99dc6df6dcc';
+ const heygenKey=env('HEYGEN_API_KEY'),heygenVoice=env('HEYGEN_VOICE_ID')||'33252e91c6f646409b558f16b85a0996';
  const qwenURL=env('QWEN_VOICE_URL'),qwenToken=env('QWEN_VOICE_TOKEN');
  const qwenConfigured=Boolean(qwenURL?.startsWith('https://')&&qwenToken);
  const providers={openai:{configured:Boolean(openaiKey)},fish:{configured:Boolean(fishKey&&fishVoice),key_set:Boolean(fishKey),voice_set:Boolean(fishVoice)},...(qwenConfigured?{qwen:{configured:true}}:{}),heygen:{configured:Boolean(heygenKey)}};
